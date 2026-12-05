@@ -1,10 +1,11 @@
-/* Version: 1.1.3 */
+/* Version: 1.1.4 */
 /* Updated: 2026-12-05 */
 "use strict";
 const BASE="https://api.bybit.com/v5/market/";
 const SYMBOL="BTCUSDT", DAY=86400000;
 const FRAMES=[{name:"15m",api:"15",ms:900000},{name:"1h",api:"60",ms:3600000}];
 const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function parsePeriodDays(value){const days=Number(value);if(!Number.isSafeInteger(days)||days<1||days>365)throw Error("Период должен составлять от 1 до 365 дней. Расширение до 24 месяцев будет доступно после проверки 12-месячной базы.");return days;}
 const utc=ms=>new Date(ms).toISOString().replace(".000Z","Z");
 const esc=v=>{const s=String(v??"");return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 const csv=(cols,rows)=>[cols.join(","),...rows.map(r=>cols.map(c=>esc(r[c])).join(","))].join("\r\n");
@@ -110,7 +111,7 @@ function showResult(item){
  const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="Предпросмотр первых 10 строк";details.append(summary);const pre=document.createElement("pre");pre.className="preview";pre.textContent=item.rows.slice(0,10).map(r=>Object.values(r).slice(0,7).join(" · ")).join("\n")||"Нет данных";details.append(pre);node.append(details);
  const actions=document.createElement("div");actions.className="actions";for(const [label,fn] of [["Скачать CSV",()=>save(item.filename,item.csv)],["Скачать Manifest",()=>save(item.filename.replace(".csv","-manifest.json"),JSON.stringify(item.manifest,null,2),"application/json")]]){const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);actions.append(b);}node.append(actions);$("resultList").append(node);
 }
-$("start").addEventListener("click",async()=>{const button=$("start"),days=Number($("days").value);button.disabled=true;$("results").hidden=true;$("resultList").replaceChildren();$("progress").value=0;
+$("start").addEventListener("click",async()=>{const button=$("start");let days;try{days=parsePeriodDays($("days").value);}catch(e){$("status").textContent="ОШИБКА: "+e.message;$("status").classList.add("bad");$("results").hidden=false;return;}button.disabled=true;$("results").hidden=true;$("resultList").replaceChildren();$("progress").value=0;
  try{const end=Math.floor(Date.now()/3600000)*3600000,start=end-days*DAY,items=[];const specs=[["LAST_PRICE","15m"],["LAST_PRICE","1h"],["MARK_PRICE","15m"],["MARK_PRICE","1h"],["FUNDING_RATE","funding"]];
  const raw15={};let n=0;
  for(const [type,frameName] of specs){const datasetEnd=frameName==="1h"?Math.floor(Date.now()/3600000)*3600000:end,datasetStart=datasetEnd-days*DAY;$("status").textContent="Загрузка "+type+" "+frameName+"…";let data,rows,complete;
