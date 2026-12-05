@@ -1,0 +1,42 @@
+{
+  "name": "Universal AI Skills",
+  "version": "1.0.0",
+  "description": "Portable stack-neutral agent instruction library for online product engineering",
+  "root_instructions": [
+    "AGENTS.md",
+    "docs/agent.md"
+  ],
+  "catalogue": "docs/agent-skill/README.md",
+  "mandatory_skills": [
+    "scope-and-requirements.md",
+    "product-architect.md",
+    "system-design.md",
+    "frontend-engineer.md",
+    "backend-engineer.md",
+    "database-engineering.md",
+    "api-engineering.md",
+    "ui-ux-design.md",
+    "security-engineer.md",
+    "qa-testing.md",
+    "regression-testing.md",
+    "code-quality-review.md",
+    "error-handling.md",
+    "dependency-management.md",
+    "responsive-accessibility.md",
+    "performance-engineering.md",
+    "devops-cicd.md",
+    "git-repository-management.md",
+    "documentation.md",
+    "backup-recovery.md",
+    "release-management.md"
+  ],
+  "optional_specializations": [
+    "ai-llm-engineering.md",
+    "payments-subscriptions.md",
+    "product-analytics.md",
+    "seo-growth.md",
+    "telegram-development.md",
+    "saas-engineering.md",
+    "ecommerce-engineering.md"
+  ]
+}
