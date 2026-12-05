@@ -1,9 +1,10 @@
-/* Version: 1.1.0 */
+/* Version: 1.2.0 */
 /* Updated: 2026-12-05 */
 
 export function bottomNavigationMarkup(activeRoute = "") {
   const marketActive = activeRoute === "market-data-downloader";
   const markActive = activeRoute === "mark-price-downloader";
+  const bundleActive = activeRoute === "historical-data-bundle";
   return `
     <nav class="workspace-bottom-nav" aria-label="Инструменты рыночных данных">
       <a class="workspace-bottom-nav__item${marketActive ? " is-active" : ""}"
@@ -23,6 +24,7 @@ export function bottomNavigationMarkup(activeRoute = "") {
         </svg>
         <span class="workspace-bottom-nav__label">Mark Price</span>
       </a>
+      <a class="workspace-bottom-nav__item${bundleActive ? " is-active" : ""}" href="/#historical-data-bundle"${bundleActive ? ' aria-current="page"' : ""}><span class="workspace-bottom-nav__label">Bundle</span></a>
     </nav>
   `;
 }

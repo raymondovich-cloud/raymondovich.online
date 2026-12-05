@@ -32,7 +32,7 @@ raymondovich.online/
 │   │   ├── projects/
 │   │   ├── ai-traders/
 │   │   ├── market-data-downloader/
-│   │   ├── mark-price-downloader/
+│   │   ├── mark-price-downloader/\n│   ├── historical-data-bundle/\n│   │   ├── historical-data-bundle/
 │   │   ├── bottom-navigation.js
 │   │   └── workspace-header.js
 │   ├── domain/
@@ -55,7 +55,7 @@ raymondovich.online/
 - `source/app`: маршрутизация, lifecycle приложения, защита маршрутов и композиция экранов.
 - `source/modules/projects`: каталог доступных проектов; не содержит бизнес-логику торговой системы.
 - `source/modules/ai-traders`: интерфейс рабочей области AI System Trader.
-- `source/modules/market-data-downloader` и `source/modules/mark-price-downloader`: интерфейсные оболочки инструментов проекта.
+- `source/modules/market-data-downloader`, `source/modules/mark-price-downloader` и `source/modules/historical-data-bundle`: интерфейсные оболочки инструментов проекта.
 - `source/modules/bottom-navigation.js`: навигация внутри AI System Trader; не подключать её к каталогу проектов или публичным страницам.
 - `source/design-sistem`: стили и визуальные компоненты.
 - `source/domain/trading`: торговая предметная область.

@@ -1,4 +1,4 @@
-/* Version: 1.4.0 */
+/* Version: 1.5.0 */
 /* Updated: 2026-12-05 */
 
 /**
@@ -13,6 +13,7 @@ import { renderProjects } from "../modules/projects/projects.js?v=1.0.0";
 import { renderAiTraders } from "../modules/ai-traders/ai-traders.js?v=1.1.0";
 import { renderMarketDataDownloader } from "../modules/market-data-downloader/index.js?v=1.0.5";
 import { renderMarkPriceDownloader } from "../modules/mark-price-downloader/index.js?v=1.0.1";
+import { renderHistoricalDataBundle } from "../modules/historical-data-bundle/index.js?v=1.0.0";
 
 const root = document.querySelector("#application-root");
 let routeVersion = 0;
@@ -163,6 +164,7 @@ async function renderRoute() {
     "ai-traders",
     "market-data-downloader",
     "mark-price-downloader",
+    "historical-data-bundle",
     "access-denied",
   ]);
 
@@ -207,6 +209,9 @@ async function renderRoute() {
       } else if (route === "mark-price-downloader") {
         document.title = "Bybit Mark Price Downloader — Raymondovich Trading";
         renderMarkPriceDownloader(root, user, onSignOut);
+      } else if (route === "historical-data-bundle") {
+        document.title = "Historical Data Bundle — Raymondovich Trading";
+        renderHistoricalDataBundle(root, user, onSignOut);
       } else {
         document.title = "Доступ ограничен — Raymondovich";
         root.innerHTML = deniedMarkup(user);
