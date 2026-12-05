@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- Version: 1.0.0 | Updated: 2026-12-05 -->
+<!-- Version: 1.0.1 | Updated: 2026-12-05 -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#111318">
   <title>Bybit Market Data Downloader — Raymondovich</title>
-  <link rel="stylesheet" href="/source/design-sistem/market-data-downloader.css?v=1.0.0">
+  <link rel="stylesheet" href="/source/design-sistem/market-data-downloader.css?v=1.0.1">
 </head>
 <body>
   <main class="market-downloader">
@@ -19,7 +19,7 @@
       <select id="days"><option value="30" selected>30 дней</option><option value="7">7 дней</option><option value="90">90 дней</option></select>
       <p class="note">Загрузка: BTCUSDT, ETHUSDT, SOLUSDT · 15m и 1h · UTC. Конец диапазона автоматически ограничивается последней закрытой свечой.</p>
       <button class="primary" id="start" type="button">Загрузить 6 наборов данных</button>
-      <div class="progress" aria-hidden="true"><div class="bar" id="bar"></div></div>
+      <progress class="progress" id="bar" max="100" value="0" aria-label="Прогресс загрузки"></progress>
       <div class="status" id="status" aria-live="polite">Ожидание запуска.</div>
     </section>
     <section class="market-downloader__card" id="results" hidden>
@@ -42,6 +42,6 @@
       <p class="note">Не закрывай вкладку во время загрузки. Каждый CSV можно скачать отдельно. Для общей ссылки наборы отправляются в сервис временного хранения на 30 дней.</p>
     </section>
   </main>
-  <script type="module" src="/source/modules/market-data-downloader/market-data-downloader.js?v=1.0.0"></script>
+  <script type="module" src="/source/modules/market-data-downloader/market-data-downloader.js?v=1.0.1"></script>
 </body>
 </html>
