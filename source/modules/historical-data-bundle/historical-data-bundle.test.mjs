@@ -138,3 +138,13 @@ test("real Bybit Last Price hour is not rejected because of binary floating-poin
   const formerFloatSum = rows.reduce((sum, row) => sum + Number(row.quote_volume), 0);
   assert.ok(Math.abs(formerFloatSum - Number("608236520.5593")) > 1e-8);
 });
+
+
+test("Bundle has ZIP-only combined export and no share-link workflow", async () => {
+  const html = await readFile(new URL("../../../tools/historical-data-bundle/index.html", import.meta.url), "utf8");
+  assert.match(html, /Скачать весь Bundle одним ZIP-файлом|Загрузить полный пакет/);
+  assert.doesNotMatch(html, /общей ссылкой|sharePanel|shareUrl|copyShare|retryShare/i);
+  assert.doesNotMatch(source, /createShare|sharePayload|SHARE=/);
+  assert.match(source, /Скачать весь Bundle одним ZIP-файлом/);
+  assert.doesNotMatch(source, /Скачать общий Manifest пакета/);
+});
