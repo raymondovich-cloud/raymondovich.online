@@ -60,7 +60,6 @@ function render() {
   const route = location.hash.replace(/^#\/?/, "") || "home";
   const view = views[route] || views.home;
   app.innerHTML = view();
-  app.focus({ preventScroll: true });
 }
 
 document.addEventListener("click", event => {
