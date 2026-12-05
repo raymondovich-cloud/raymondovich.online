@@ -1,0 +1,200 @@
+# Migrated project documentation
+
+> This file preserves the operating notes from `Ai-Sistem-Treader`. The engine now lives under `services/trading-engine/`. Run Python commands from that directory (or prefix them with `cd services/trading-engine &&`). Downloaded datasets are local runtime artifacts and are intentionally not committed.
+
+# Crypto Futures Bot
+
+Алгоритмический бот для анализа и тестирования USDT perpetual futures на Bybit.
+
+## Текущий этап
+
+Проект работает в режиме получения рыночных данных и анализа. Реальное размещение ордеров не реализовано. Наличие параметра `ENABLE_LIVE_TRADING=false` не означает, что исполнение уже готово.
+
+## Основная биржа и инструменты
+
+- Биржа: Bybit.
+- API: V5, категория `linear` (USDT perpetual).
+- Инструменты: `BTCUSDT`, `ETHUSDT`, `SOLUSDT`.
+- Таймфреймы: `15m`, `1h`.
+- Направления будущей стратегии: LONG и SHORT.
+- Рыночные данные: публичные REST endpoints; API-ключи для загрузки свечей не нужны.
+
+Официальная документация:
+- V5 API: https://bybit-exchange.github.io/docs/v5/intro
+- Historical Kline: https://bybit-exchange.github.io/docs/v5/market/kline
+- Tickers: https://bybit-exchange.github.io/docs/v5/market/tickers
+- Instruments Info: https://bybit-exchange.github.io/docs/v5/market/instrument
+- Rate limits: https://bybit-exchange.github.io/docs/v5/rate-limit
+
+## План разработки
+
+1. Перенос всей основной загрузки данных на Bybit.
+2. Проверка 30-дневной истории BTCUSDT, ETHUSDT и SOLUSDT на 15m и 1h.
+3. Контроль OHLC, объёмов, временных меток, дублей и пропусков.
+4. Реализация и тестирование бэктестера с комиссиями, проскальзыванием и funding.
+5. Paper trading в реальном времени.
+6. Отдельная реализация API-исполнения ордеров и проверка рисков.
+7. Только после тестирования — решение о включении автоматической торговли.
+
+Ни один этап не предполагает гарантированной доходности или заданного процента прибыльных сделок.
+
+## Установка и запуск
+
+1. Установить зависимости: `pip install -r services/trading-engine/requirements.txt`.
+2. При необходимости скопировать `.env.example` в `.env`.
+3. Запустить снимок рынка: `python services/trading-engine/main.py`.
+4. Запустить тесты: `pytest -q`.
+
+Настройки:
+- `BYBIT_BASE_URL=https://api.bybit.com`
+- `TRADING_MODE=signals`
+- `ENABLE_LIVE_TRADING=false`
+
+## Исторические данные
+
+Загрузчик принимает полуоткрытый UTC-интервал `[start, end)`. Обе границы должны быть выровнены по выбранному таймфрейму.
+
+Пример:
+
+```bash
+cd services/trading-engine && python -m src.market_data.history_cli \
+  --start 2026-11-01T00:00:00Z \
+  --end 2026-12-01T00:00:00Z
+```
+
+Явный выбор инструментов и таймфреймов:
+
+```bash
+python -m src.market_data.history_cli \
+  --start 2026-11-01T00:00:00Z \
+  --end 2026-12-01T00:00:00Z \
+  --symbols BTCUSDT ETHUSDT SOLUSDT \
+  --intervals 15m 1h
+```
+
+Файлы записываются в `services/trading-engine/data/market_history/`:
+- основной CSV — свечи, полученные непосредственно из официального Bybit V5 API и прошедшие структурные проверки;
+- `*_quarantine.csv` — свечи с некорректным OHLC, отрицательными объёмами или неверным выравниванием времени;
+- `*_unverified.csv` — данные без подтверждённого статуса источника.
+
+Структурная проверка каждой свечи:
+- `high >= max(open, close)`;
+- `low <= min(open, close)`;
+- `high >= low`;
+- объёмы неотрицательные;
+- время открытия выровнено по интервалу.
+
+Пагинация Bybit выполняется назад по времени: API возвращает строки в обратном порядке, максимум 1000 свечей за запрос. Загрузчик использует `category=linear`, отображает 15m как `15`, 1h как `60`, дедуплицирует записи по времени открытия и проверяет пропуски.
+
+Bybit указывает, что `closePrice` незакрытой свечи является последней торгуемой ценой. Поэтому для исторического аудита диапазон должен заканчиваться на границе уже закрытой свечи. Наличие ответа HTTP 200 само по себе не доказывает полноту истории.
+
+## Браузерная загрузка и общая ссылка
+
+Для работы с iPhone доступен браузерный загрузчик в `source/modules/ai-traders/views/market-data-downloader/`. Он получает шесть наборов напрямую из публичного Bybit V5 API: BTCUSDT, ETHUSDT и SOLUSDT на 15m и 1h.
+
+После загрузки всех шести наборов браузер автоматически отправляет CSV и отчёты качества в Cloudflare Worker. Сервис сохраняет один JSON-пакет в Workers KV и возвращает общедоступную ссылку, действующую 30 дней. Каждый набор при этом остаётся доступен отдельно в интерфейсе для просмотра и скачивания.
+
+- В общий пакет входят исходные строки всех свечей с полями качества и отдельные quarantine CSV.
+- В ссылке находятся только публичные рыночные данные; API-ключи и учётные данные не передаются.
+- Любой человек, получивший ссылку, может прочитать данные. Не публикуй ссылку там, где это нежелательно.
+- После 30 дней запись автоматически истекает.
+- Workers KV используется в пределах бесплатных лимитов Cloudflare; превышение лимитов может остановить создание новых ссылок.
+
+Исходный код сервиса: `services/market-data-share/worker.js`.
+
+## Бэктестирование (первый baseline)
+
+В репозитории добавлен офлайн-движок для исследовательского бэктеста одной торговой пары за запуск:
+
+```bash
+cd services/trading-engine && python -m src.backtesting.cli --csv services/trading-engine/data/market_history/BTCUSDT_15m.csv
+```
+
+По умолчанию используется только прозрачная стартовая гипотеза, а не «готовая прибыльная стратегия»:
+- пересечение EMA 20/50;
+- сигнал считается после закрытия свечи, вход — не раньше открытия следующей;
+- ATR(14) × 2 для стоп-дистанции и цель 2R;
+- риск-бюджет 0,5% капитала на сделку и ограничение номинала плечом до 3x;
+- комиссия 0,055% на каждую сторону и проскальзывание 0,02% на каждую сторону как предварительные допущения;
+- если стоп и цель задеты внутри одной свечи, симулятор консервативно считает, что первым сработал стоп;
+- невалидные, непроверенные, дублирующиеся и разорванные временные ряды отклоняются.
+
+Отчёт JSON содержит доходность, максимальную просадку, число сделок, win rate, profit factor, expectancy и журнал сделок. Настройки можно менять аргументами CLI: `--equity`, `--risk`, `--leverage`, `--fee`, `--slippage`, `--funding-8h`, `--output`.
+
+### Запуск бэктеста всех шести наборов без скачивания CSV на телефон
+
+1. Открой GitHub Actions в репозитории и выбери workflow **Six-dataset backtest**.
+2. Нажми **Run workflow**.
+3. Вставь общую Cloudflare share-ссылку в поле `share_url`.
+4. Оставь начальные параметры или измени их и запусти workflow.
+5. После завершения скачай один артефакт `backtest-six-datasets` — внутри JSON-отчёт по всем шести комбинациям. Отдельные CSV на iPhone скачивать не требуется.
+
+**Ограничения первой версии:** funding по умолчанию равен нулю, потому что исторические ставки funding пока не загружаются; перед выводами нужно подключить реальные исторические ставки Bybit. Комиссия и проскальзывание — предварительные параметры, их надо сверить с тарифом аккаунта и моделировать чувствительность. Сейчас тестируется одна пара за запуск, стратегия — baseline для проверки движка, не рекомендация к торговле. Это не paper trading и не подключение к API ордеров.
+
+## Независимый аудит
+
+Bybit — единственный основной источник. OKX USDT-SWAP и Binance USD-M используются только как независимые диагностические источники.
+
+Запуск:
+
+```bash
+cd services/trading-engine && python -m src.market_data.audit_cli \
+  --start 2026-11-01T00:00:00Z \
+  --end 2026-12-01T00:00:00Z
+```
+
+Отчёт создаётся в `services/trading-engine/data/quality_audit/report.json` и содержит:
+- число полученных свечей;
+- OHLC-нарушения и отрицательные объёмы;
+- пропущенные и неправильно выровненные временные метки;
+- покрытие общих временных меток между источниками;
+- статистику различий цен закрытия.
+
+Цены разных бирж не обязаны совпадать. Данные OKX и Binance нельзя смешивать с Bybit, использовать для заполнения пропусков или для исправления свечей Bybit. Сравнение подтверждает лишь согласованность по времени и даёт диагностический ориентир, а не доказывает идентичность рынков.
+
+Статус `valid` означает, что свеча получена из настроенного официального API Bybit и прошла структурные проверки. Это не является гарантией отсутствия ошибок на стороне биржи. Перед бэктестированием нужно проверить реальный 30-дневный отчёт и сохранить исходные артефакты.
+
+## Доступность API и география
+
+Bybit публикует ограничения по странам и регионам отдельно от технической доступности API. В актуальном перечне исключённых юрисдикций Россия не указана, однако доступность услуг зависит от KYC, гражданства, санкционных ограничений, региона и конкретного продукта. Допуск к USDT Perpetual необходимо подтвердить непосредственно в своём аккаунте.
+
+В документации Bybit также указано, что запросы к API с IP-адресов США или материкового Китая могут получать HTTP 403. Поэтому GitHub-hosted runner, расположенный в США, может не подойти для реального API-аудита, даже если аккаунт пользователя зарегистрирован в другой стране. Не следует обходить географические ограничения с помощью VPN или ложных данных. Для полноценного теста нужен запуск из поддерживаемой юрисдикции и в соответствии с правилами биржи.
+
+Ссылки:
+- Ограниченные страны и регионы: https://www.bybit.com/ru-RU/help-center/article/Service-Restricted-Countries
+- Требования к USDT Perpetual: https://www.bybit.com/en/help-center/article/FAQ-USDT-Perpetual-and-Expiry-Contracts
+- API Integration Guidance: https://bybit-exchange.github.io/docs/v5/guide
+
+## Безопасность
+
+- Не добавлять API-ключи, пароли и токены в Git.
+- Для будущей торговли создать отдельный API-ключ без права вывода средств.
+- Хранить секреты только в защищённом хранилище переменных окружения.
+- Реальное исполнение ордеров не включать до завершения бэктестирования и paper trading.
+- До реализации торгового API не отправлять приватные запросы и ордера.
+
+
+## Bitunix USDT-M historical data (additional source)
+
+Bitunix history is downloaded separately from the existing Bybit pipeline. This command uses only the public market-data endpoint; no API keys, private endpoints, or order placement are involved. Live trading remains disabled.
+
+```bash
+cd services/trading-engine && python -m src.market_data.bitunix_history_cli \
+  --start 2026-11-01T00:00:00Z \
+  --end 2026-12-01T00:00:00Z \
+  --symbols BTCUSDT ETHUSDT SOLUSDT \
+  --intervals 15m 1h
+```
+
+Output: `services/trading-engine/data/bitunix_history/{SYMBOL}_{INTERVAL}.csv`, with columns `timestamp` (ISO-8601 UTC, Z), `timestamp_ms`, `symbol`, `interval`, `open`, `high`, `low`, `close`, `base_volume`, `quote_volume`, `ohlc_valid`, `quality_status`. The data directory is local and ignored by Git. Structurally valid rows from the official Bitunix endpoint are written to the primary CSV; invalid OHLC/volume/alignment rows are isolated in a `*_quarantine.csv` file. The CLI reports missing timestamps separately.
+
+The public USDT-M endpoint is `GET https://fapi.bitunix.com/api/v1/futures/market/kline`. Parameters used: `symbol`, `interval`, `endTime` (exclusive candle-open timestamp in milliseconds), `limit` (maximum 200), and `type=LAST_PRICE`. Response rows contain string OHLC/volume fields and `time` (candle open in milliseconds). Only closed candles are returned. The official endpoint page states a rate limit of 10 requests/second/IP; the downloader defaults to 0.12 seconds between pages (about 8.3 requests/second), retries transient HTTP failures with exponential backoff, filters to the requested half-open interval, deduplicates by candle open time, and sorts ascending.
+
+**Historical-depth limitation:** the official K-line page and its 2026-10-27 change log document backward pagination by exclusive `endTime` + `limit`, but do not specify a guaranteed maximum lookback/retention period. The downloader does not claim complete deep history. Review missing timestamps for every downloaded range before using it in a backtest. An empty page terminates pagination.
+
+Official references:
+- https://www.bitunix.com/api-docs/futures/market/get_kline
+- https://www.bitunix.com/api-docs/futures/log/change_log.html
+- https://www.bitunix.com/api-docs/futures/common/introduction.html
+
+Run focused tests: `pytest -q tests/test_bitunix_history.py`. Full suite: `pytest -q`.
