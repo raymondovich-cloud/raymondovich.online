@@ -29,7 +29,7 @@ function makeCsv(rows) {
 }
 
 function download(name, content, type = "text/csv;charset=utf-8") {
-  const blob = new Blob([type.startsWith("text/csv") ? "\uFEFF" : "", content], { type });
+  const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -274,8 +274,8 @@ $("start").addEventListener("click", async () => {
       const data = await downloadSeries(frame, start, end, (page) => {
         $("status").textContent = "BTCUSDT " + frame.name + " · обработана страница " + page + "…";
       });
-      const csv = makeCsv(data.rows);
-      const quarantineCsv = makeCsv(data.invalid);
+      const csv = "\uFEFF" + makeCsv(data.rows);
+      const quarantineCsv = "\uFEFF" + makeCsv(data.invalid);
       const manifest = await buildManifest(frame, start, end, data, csv);
       addResult(frame, data, manifest, csv, quarantineCsv);
       datasets.push({
