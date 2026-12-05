@@ -1,5 +1,13 @@
-/* Version: 1.0.1 */
+/* Version: 1.0.2 */
 /* Updated: 2026-12-05 */
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  color: #f4f5f7;
+  background: #111318;
+}
 
 .market-downloader {
   width: min(100% - 32px, 760px);
