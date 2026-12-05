@@ -9,6 +9,7 @@
 
 import { supabaseAuth } from "../../infrastructure/auth/supabase-auth.js?v=1.1.0";
 import { renderAiTraders } from "../../modules/ai-traders/ai-traders.js";
+import { renderMarketDataDownloader } from "../../modules/market-data-downloader/index.js";
 
 const root = document.querySelector("#application-root");
 let routeVersion = 0;
@@ -154,7 +155,7 @@ async function renderRoute() {
     return;
   }
 
-  if (route === "ai-traders" || route === "access-denied") {
+  if (route === "ai-traders" || route === "market-data-downloader" || route === "access-denied") {
     root.innerHTML = '<div class="app-loading" role="status">Проверяем доступ…</div>';
     try {
       const user = await supabaseAuth.getUser();
@@ -165,7 +166,7 @@ async function renderRoute() {
       }
       const isAdmin = await supabaseAuth.checkAdminAccess();
       if (currentVersion !== routeVersion) return;
-      if (route === "ai-traders" && !isAdmin) {
+      if ((route === "ai-traders" || route === "market-data-downloader") && !isAdmin) {
         navigate("access-denied", true);
         return;
       }
@@ -176,6 +177,12 @@ async function renderRoute() {
       if (route === "ai-traders") {
         document.title = "AI Traders — Raymondovich";
         renderAiTraders(root, user, async () => {
+          await supabaseAuth.signOut();
+          navigate("home", true);
+        });
+      } else if (route === "market-data-downloader") {
+        document.title = "Bybit Market Data Downloader — Raymondovich";
+        renderMarketDataDownloader(root, user, async () => {
           await supabaseAuth.signOut();
           navigate("home", true);
         });
