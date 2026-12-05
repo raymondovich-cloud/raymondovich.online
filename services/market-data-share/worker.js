@@ -86,7 +86,7 @@ export default {
           symbol: item.symbol, interval: item.interval, price_type: "MARK_PRICE",
           expected: Number(item.expected) || 0, received: Number(item.received) || 0,
           missing: Number(item.missing) || 0, duplicates: Number(item.duplicates) || 0,
-          valid_count: Number(item.valid_count) || 0, invalid_count: Number(item.invalid_count) || 0,
+          out_of_range: Number(item.out_of_range) || 0, valid_count: Number(item.valid_count) || 0, invalid_count: Number(item.invalid_count) || 0,
           page_count: Number(item.page_count) || 0, start: String(item.start || ""),
           end: String(item.end || ""), csv: item.csv, manifest: item.manifest,
           quarantine_csv: item.quarantine_csv || ""
