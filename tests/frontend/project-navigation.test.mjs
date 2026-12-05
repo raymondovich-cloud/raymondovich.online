@@ -71,3 +71,17 @@ test("historical bundle is a protected project route and appears in bottom navig
   assert.match(nav, /#historical-data-bundle/);
   assert.match(module, /bottomNavigationMarkup\("historical-data-bundle"\)/);
 });
+
+
+test("all three data navigation items include a matching SVG icon", async () => {
+  const nav = await read("../../source/modules/bottom-navigation.js");
+  assert.equal((nav.match(/<svg viewBox=/g) || []).length, 3);
+  assert.match(nav, /Bundle/);
+});
+
+test("live status lines use the same muted gray in all three data tools", async () => {
+  const market = await read("../../source/design-sistem/market-data-downloader.css");
+  const mark = await read("../../source/design-sistem/mark-price-downloader.css");
+  const bundle = await read("../../source/design-sistem/historical-data-bundle.css");
+  for (const css of [market, mark, bundle]) assert.match(css, /\.status[^}]*color:\s*#aeb4bf/s);
+});
