@@ -1,4 +1,4 @@
-/* Version: 1.0.1 */
+/* Version: 1.0.2 */
 /* Updated: 2026-12-05 */
 
 html, body { min-height: 100%; margin: 0; color: #f4f5f7; background: #111318; }
@@ -31,9 +31,9 @@ html, body { min-height: 100%; margin: 0; color: #f4f5f7; background: #111318; }
 .mark-downloader .share-box input { width: 100%; min-width: 0; padding: 12px; border: 1px solid #414957; border-radius: 10px; color: #fff; background: #111720; font-size: 13px; }
 .mark-downloader .good { color: #8fdbad; } .mark-downloader .warn { color: #ffd08a; } .mark-downloader .bad { color: #ff9292; }
 .mark-downloader .preview { overflow-x: auto; padding: 10px; border-radius: 9px; color: #cbd0d9; background: #111720; font-size: 11px; }
-.mark-price-downloader-shell { min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); background: #101114; }
-.mark-price-downloader-frame { display: block; width: 100%; height: 2200px; border: 0; background: #111318; }
-@media (max-width: 620px) { .mark-downloader { width: min(100% - 24px, 760px); } .mark-downloader .card { padding: 15px; } .mark-downloader .actions { grid-template-columns: 1fr; } .mark-price-downloader-frame { height: 2500px; } }
+.mark-price-downloader-shell { display:flex; height:100dvh; min-height:0; flex-direction:column; overflow:hidden; box-sizing:border-box; padding-bottom:calc(76px + env(safe-area-inset-bottom)); background:#101114; }
+.mark-price-downloader-frame { display:block; width:100%; height:auto; min-height:0; flex:1 1 auto; border:0; background:#111318; }
+@media (max-width: 620px) { .mark-downloader { width:min(100% - 24px,760px); } .mark-downloader .card { padding:15px; } .mark-downloader .actions { grid-template-columns:1fr; } }
 
 /* Shared two-item bottom navigation layout */
 .workspace-bottom-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }

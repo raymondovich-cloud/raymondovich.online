@@ -1,21 +1,15 @@
-/* Version: 1.0.0 */
+/* Version: 1.1.0 */
 /* Updated: 2026-12-05 */
 
-import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.1.0";
+import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.2.0";
 
 export function renderProjects(container, user, onSignOut) {
   container.innerHTML = `
     <div class="projects-shell">
-      ${workspaceHeaderMarkup({
-        backHref: "/#home",
-        backLabel: "Raymondovich",
-        brand: "Мои проекты",
-      })}
+      ${workspaceHeaderMarkup({ backHref: "/#home" })}
 
-      <main class="projects-content" aria-labelledby="projects-title">
-        <p class="projects-eyebrow">RAYMONDOVICH / WORKSPACE</p>
-        <h1 id="projects-title">Мои проекты</h1>
-        <p class="projects-description">Выберите проект, чтобы перейти к его рабочей области.</p>
+      <main class="projects-content" aria-describedby="projects-description">
+        <p class="projects-description" id="projects-description">Выберите проект, чтобы перейти к его рабочей области.</p>
 
         <a class="project-card" href="/#ai-system-trader">
           <span class="project-card__icon" aria-hidden="true">

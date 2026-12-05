@@ -1,17 +1,13 @@
-/* Version: 1.1.0 */
+/* Version: 1.2.0 */
 /* Updated: 2026-12-05 */
 
 import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.1.0";
-import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.1.0";
+import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.2.0";
 
 export function renderAiTraders(container, user, onSignOut) {
   container.innerHTML = `
     <div class="ai-traders-shell">
-      ${workspaceHeaderMarkup({
-        backHref: "/#projects",
-        backLabel: "Мои проекты",
-        brand: "Raymondovich Trading",
-      })}
+      ${workspaceHeaderMarkup({ backHref: "/#projects" })}
 
       <main class="ai-traders-content" aria-labelledby="ai-traders-title">
         <div class="ai-traders-eyebrow">RAYMONDOVICH / TRADING</div>

@@ -1,4 +1,4 @@
-/* Version: 1.0.5 */
+/* Version: 1.0.6 */
 /* Updated: 2026-12-05 */
 
 html,
@@ -100,7 +100,7 @@ body {
   .market-downloader .share-actions { grid-template-columns: 1fr; }
 }
 
-.market-downloader-shell { min-height: 100vh; background: #101114; }
+.market-downloader-shell { display:flex; height:100dvh; min-height:0; flex-direction:column; overflow:hidden; box-sizing:border-box; padding-bottom:calc(76px + env(safe-area-inset-bottom)); background:#101114; }
 .market-downloader-shell__header {
   display: flex;
   min-height: 76px;
@@ -143,13 +143,7 @@ body {
   text-decoration: none;
   cursor: pointer;
 }
-.market-downloader-frame {
-  display: block;
-  width: 100%;
-  height: 1900px;
-  border: 0;
-  background: #111318;
-}
+.market-downloader-frame { display:block; width:100%; height:auto; min-height:0; flex:1 1 auto; border:0; background:#111318; }
 .ai-traders-tool-link {
   display: inline-flex;
   min-height: 44px;
@@ -169,7 +163,7 @@ body {
   .market-downloader-shell__header { align-items: flex-start; flex-direction: column; }
   .market-downloader-shell__account { width: 100%; flex-wrap: wrap; }
   .market-downloader-shell__identity { max-width: 100%; flex-basis: 100%; }
-  .market-downloader-frame { height: 2300px; }
+  
 }
 
 /* Compact account profile popover */
@@ -257,16 +251,7 @@ body {
   border-bottom: 1px solid rgb(255 255 255 / 8%);
   background: rgb(22 23 27 / 94%);
 }
-.workspace-header__back {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 9px;
-  color: #d7d9de;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
+.workspace-header__back { display:inline-grid; width:42px; height:42px; place-items:center; border:1px solid rgb(255 255 255 / 13%); border-radius:13px; color:#d7d9de; text-decoration:none; }
 .workspace-header__back svg {
   width: 18px;
   height: 18px;

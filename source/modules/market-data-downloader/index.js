@@ -1,17 +1,13 @@
-/* Version: 1.0.5 */
+/* Version: 1.0.6 */
 /* Updated: 2026-12-05 */
 
 import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.1.0";
-import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.1.0";
+import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.2.0";
 
 export function renderMarketDataDownloader(container, user, onSignOut) {
   container.innerHTML = `
     <div class="market-downloader-shell">
-      ${workspaceHeaderMarkup({
-        backHref: "/#ai-system-trader",
-        backLabel: "AI System Trader",
-        brand: "Raymondovich Trading",
-      })}
+      ${workspaceHeaderMarkup({ backHref: "/#ai-system-trader" })}
       <iframe
         class="market-downloader-frame"
         src="/tools/market-data-downloader/"
