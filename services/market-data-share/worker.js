@@ -74,6 +74,11 @@ export default {
             !/^[a-f0-9]{64}$/i.test(item.manifest.csv_sha256)) {
           return json({ error: "Invalid Mark Price manifest for " + key }, 400, origin);
         }
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(item.csv));
+        const actualHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+        if (actualHash !== item.manifest.csv_sha256.toLowerCase()) {
+          return json({ error: "CSV SHA-256 does not match manifest for " + key }, 400, origin);
+        }
         if (item.quarantine_csv !== undefined && typeof item.quarantine_csv !== "string") {
           return json({ error: "Invalid quarantine CSV for " + key }, 400, origin);
         }
