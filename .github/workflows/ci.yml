@@ -1,4 +1,4 @@
-name: Python unit tests
+name: Python unit tests and frontend checks
 
 on:
   push:
@@ -11,6 +11,31 @@ permissions:
   contents: read
 
 jobs:
+  frontend-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check browser ES modules
+        run: |
+          node --input-type=module --check < source/infrastructure/auth/supabase-auth.js
+          node --input-type=module --check < source/app/access/access-controller.js
+          node --input-type=module --check < source/modules/ai-traders/ai-traders.js
+
+      - name: Check frontend does not contain privileged Supabase credentials
+        run: |
+          if grep -R -n -E 'SUPABASE_SERVICE_ROLE_KEY|service_role' source; then
+            echo "Privileged Supabase credential reference found in browser source."
+            exit 1
+          fi
+
   unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
