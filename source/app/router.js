@@ -1,10 +1,10 @@
-/* Version: 1.0.0 */
+/* Version: 1.1.0 */
 /* Updated: 2026-12-05 */
 
 /**
  * Hash-based SPA router for raymondovich.online.
  * Public routes: #home, #login, #login/forgot-password.
- * Protected routes: #ai-traders, #access-denied.
+ * Protected routes: #ai-traders, #market-data-downloader, #access-denied.
  */
 
 import { supabaseAuth } from "../../infrastructure/auth/supabase-auth.js?v=1.1.0";
