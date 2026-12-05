@@ -94,6 +94,7 @@ async function downloadSeries(frame, start, end, onPage) {
   let previousOldest = null;
   let duplicates = 0;
   let outOfRange = 0;
+  let invalidTimestamps = 0;
 
   while (cursor >= start) {
     const list = await getPage({
@@ -108,13 +109,13 @@ async function downloadSeries(frame, start, end, onPage) {
     for (const raw of list) {
       const timestamp = Number(raw?.[0]);
       if (Number.isFinite(timestamp) && timestamp < oldest) oldest = timestamp;
-      if (Number.isSafeInteger(timestamp)) {
-        if (timestamp >= start && timestamp < end) {
-          if (collected.has(timestamp)) duplicates += 1;
-          else collected.set(timestamp, normalize(raw, frame));
-        } else {
-          outOfRange += 1;
-        }
+      if (!Number.isSafeInteger(timestamp)) {
+        invalidTimestamps += 1;
+      } else if (timestamp >= start && timestamp < end) {
+        if (collected.has(timestamp)) duplicates += 1;
+        else collected.set(timestamp, normalize(raw, frame));
+      } else {
+        outOfRange += 1;
       }
     }
     if (!Number.isFinite(oldest) || oldest <= start) break;
@@ -133,7 +134,7 @@ async function downloadSeries(frame, start, end, onPage) {
   const valid = rows.filter((row) => row._valid).map(({ _valid, ...row }) => row);
   const invalid = rows.filter((row) => !row._valid).map(({ _valid, ...row }) => row);
   return { rows: rows.map(({ _valid, ...row }) => row), valid, invalid,
-    expected: (end - start) / frame.ms, missing, duplicates, outOfRange, pageCount };
+    expected: (end - start) / frame.ms, missing, duplicates, outOfRange, invalidTimestamps, pageCount };
 }
 
 async function buildManifest(frame, start, end, data, csv) {
@@ -155,8 +156,8 @@ async function buildManifest(frame, start, end, data, csv) {
     row_count: data.rows.length,
     quality: {
       expected: data.expected, received: data.rows.length, missing: data.missing,
-      duplicates: data.duplicates, out_of_range: data.outOfRange, valid: data.valid.length, invalid: data.invalid.length,
-      complete: data.missing === 0 && data.duplicates === 0 && data.outOfRange === 0 && data.invalid.length === 0 && data.rows.length === data.expected
+      duplicates: data.duplicates, out_of_range: data.outOfRange, invalid_timestamps: data.invalidTimestamps, valid: data.valid.length, invalid: data.invalid.length,
+      complete: data.missing === 0 && data.duplicates === 0 && data.outOfRange === 0 && data.invalidTimestamps === 0 && data.invalid.length === 0 && data.rows.length === data.expected
     },
     csv_sha256: await sha256(csv)
   };
@@ -172,7 +173,7 @@ function addResult(frame, data, manifest, csv, quarantineCsv) {
   summary.className = "note " + (manifest.quality.complete ? "good" : "warn");
   summary.textContent = "Получено: " + data.rows.length + " / " + data.expected +
     " · пропусков: " + data.missing + " · невалидных: " + data.invalid.length +
-    " · дублей: " + data.duplicates + " · вне диапазона: " + data.outOfRange + " · страниц: " + data.pageCount +
+    " · дублей: " + data.duplicates + " · вне диапазона: " + data.outOfRange + " · неверных timestamp: " + data.invalidTimestamps + " · страниц: " + data.pageCount +
     " · SHA-256: " + manifest.csv_sha256.slice(0, 16) + "…";
   wrapper.appendChild(summary);
 
@@ -280,7 +281,7 @@ $("start").addEventListener("click", async () => {
       datasets.push({
         symbol: SYMBOL, interval: frame.name, price_type: "MARK_PRICE",
         expected: data.expected, received: data.rows.length, missing: data.missing,
-        duplicates: data.duplicates, out_of_range: data.outOfRange, valid_count: data.valid.length, invalid_count: data.invalid.length,
+        duplicates: data.duplicates, out_of_range: data.outOfRange, invalid_timestamps: data.invalidTimestamps, valid_count: data.valid.length, invalid_count: data.invalid.length,
         page_count: data.pageCount, start: utc(start), end: utc(end),
         csv, manifest, quarantine_csv: quarantineCsv
       });
