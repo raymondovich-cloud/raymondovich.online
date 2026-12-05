@@ -1,7 +1,7 @@
-/* Version: 1.0.2 */
+/* Version: 1.0.3 */
 /* Updated: 2026-12-05 */
 
-import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.1.0";
+import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.3.0";
 import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.2.0";
 
 export function renderMarkPriceDownloader(container, user, onSignOut) {
