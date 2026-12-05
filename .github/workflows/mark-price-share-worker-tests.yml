@@ -1,0 +1,29 @@
+name: Mark Price share Worker tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/market-data-share/**"
+      - ".github/workflows/mark-price-share-worker-tests.yml"
+      - "source/modules/mark-price-downloader/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check browser downloader syntax
+        run: node --check source/modules/mark-price-downloader/mark-price-downloader.js
+      - name: Check Worker module syntax
+        run: node --input-type=module --check < services/market-data-share/worker.js
+      - name: Test share routes and legacy compatibility
+        run: node --test services/market-data-share/test-worker.mjs
