@@ -3,14 +3,14 @@
 **Version:** 1.2.0  
 **Updated:** 2026-12-05
 
-Закрытая рабочая часть экосистемы Raymondovich. В рабочей области AI Traders доступны исследовательские инструменты, включая **Bybit Market Data Downloader**.
+Закрытая рабочая часть экосистемы Raymondovich. В рабочей области AI Traders доступны исследовательские инструменты, включая **Bybit Market Data Downloader** и отдельный **Bybit Mark Price Downloader**.
 
 ## Продуктовая граница
 
 - Публичная страница: «Сайт в разработке», кнопка входа расположена в правой части верхней шапки.
 - Вход и восстановление доступа доступны через hash-маршруты `/#login` и `/#login/forgot-password`.
 - Рабочая область AI Traders доступна через `/#ai-traders`; административный доступ серверно подтверждается Edge Function `admin-access` и разрешён только существующему аккаунту `raymondovich`.
-- Bybit Market Data Downloader доступен администратору через `/#market-data-downloader`; обычные пользователи после входа получают отказ в доступе.
+- Bybit Market Data Downloader доступен администратору через `/#market-data-downloader`; Mark Price Downloader — через `/#mark-price-downloader`. Оба раздела защищены той же серверной проверкой администратора.
 - Старые `.html` адреса сохранены как совместимые перенаправления на hash-маршруты.
 - Python trading engine и исследовательские инструменты находятся в `services/trading-engine/`.
 - Первая целевая биржа — Bybit USDT Perpetual.
@@ -28,7 +28,7 @@
 
 ## Перенесённый функционал
 
-Из `raymondovich-cloud/Ai-Sistem-Treader` в этот репозиторий перенесены загрузчики исторических данных, проверки качества, адаптеры публичных рыночных API, baseline backtesting engine, тесты, GitHub Actions, браузерный Bybit Market Data Downloader для шести наборов данных и исходный Cloudflare Worker.
+Из `raymondovich-cloud/Ai-Sistem-Treader` в этот репозиторий перенесены загрузчики исторических данных, проверки качества, адаптеры публичных рыночных API, baseline backtesting engine, тесты, GitHub Actions, браузерный Bybit Market Data Downloader для шести Last Price наборов, отдельный Mark Price Downloader для BTCUSDT 15m/1h и исходный Cloudflare Worker.
 
 Исходный Python пакет пока сохранён в совместимом виде под `services/trading-engine/src/`. Это осознанный промежуточный шаг: не переписываем проверенный код одновременно с переносом. Модульную внутреннюю структуру `trading_engine/` будем вводить отдельно, с тестами и контролируемым изменением импортов.
 
@@ -56,4 +56,4 @@ python -m pytest -q
 
 ## Текущий статус
 
-Публичная заглушка и hash-маршруты входа реализованы. AI Traders и Bybit Market Data Downloader открыты только аккаунту `raymondovich`; доступ проверяется серверной Supabase Edge Function `admin-access` с обязательной JWT-проверкой. Остальные пользователи получают отказ в доступе. Клиент загрузчика перенесён, но для формирования общей ссылки Cloudflare Worker должен быть развёрнут с актуальным allowlist `raymondovich.online`; до этого остаётся доступно скачивание каждого CSV отдельно. Python trading engine перенесён, но HTTP API, paper trading и live execution ещё не реализованы. Cloudflare Worker не развёртывался.
+Публичная заглушка и hash-маршруты входа реализованы. AI Traders и Bybit Market Data Downloader открыты только аккаунту `raymondovich`; доступ проверяется серверной Supabase Edge Function `admin-access` с обязательной JWT-проверкой. Остальные пользователи получают отказ в доступе. Клиент загрузчика перенесён, но для формирования общей ссылки Cloudflare Worker должен быть развёрнут с актуальным allowlist `raymondovich.online`; до этого остаётся доступно скачивание каждого CSV отдельно. Python trading engine перенесён, но HTTP API, paper trading и live execution ещё не реализованы. Обновление Worker для Mark Price реализовано в репозитории, но требует отдельного развёртывания; до развёртывания общая ссылка Mark Price недоступна. Локальная выгрузка и скачивание CSV/Manifest не зависят от Worker.
