@@ -1,4 +1,4 @@
-/* Version: 1.0.0 */
+/* Version: 1.0.1 */
 /* Updated: 2026-12-05 */
 
 export function accountProfileMarkup() {
@@ -29,7 +29,7 @@ export function bindAccountProfile(container, user) {
   let lastName = metadata.last_name || metadata.lastName || metadata.family_name || "";
   const fullName = metadata.full_name || metadata.fullName || metadata.name || "";
   if ((!firstName || !lastName) && fullName) {
-    const parts = String(fullName).trim().split(/\\s+/);
+    const parts = String(fullName).trim().split(/\s+/);
     if (!firstName) firstName = parts.shift() || "";
     if (!lastName) lastName = parts.join(" ");
   }
@@ -38,6 +38,9 @@ export function bindAccountProfile(container, user) {
   container.querySelector("[data-profile-last-name]").textContent = lastName || "Не указано";
   container.querySelector("[data-profile-email]").textContent = user?.email || "Не указана";
 
+  container._accountProfileAbortController?.abort();
+  const controller = new AbortController();
+  container._accountProfileAbortController = controller;
   const trigger = container.querySelector("[data-profile-trigger]");
   const panel = container.querySelector("[data-profile-panel]");
   const close = () => {
@@ -52,8 +55,8 @@ export function bindAccountProfile(container, user) {
   });
   document.addEventListener("click", (event) => {
     if (!event.target.closest(".account-profile")) close();
-  });
+  }, { signal: controller.signal });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") close();
-  });
+  }, { signal: controller.signal });
 }
