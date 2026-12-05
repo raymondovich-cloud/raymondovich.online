@@ -1,7 +1,7 @@
-/* Version: 1.0.0 */
+/* Version: 1.0.1 */
 /* Updated: 2026-12-05 */
 
-import { supabaseAuth } from "../../infrastructure/auth/supabase-auth.js";
+import { supabaseAuth } from "../../infrastructure/auth/supabase-auth.js?v=1.1.0";
 import { renderAiTraders } from "../../modules/ai-traders/ai-traders.js";
 
 const root = document.querySelector("#application-root");
