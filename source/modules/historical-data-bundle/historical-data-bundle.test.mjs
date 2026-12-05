@@ -167,3 +167,15 @@ test("Bundle UI exposes the twelve-month period and keeps 24 months gated", asyn
   assert.match(html, /value="365">365 дней \(12 месяцев\)/);
   assert.match(html, /Расширение до 24 месяцев добавим только после проверки полноты 12-месячной базы/);
 });
+
+test("Bundle shell stylesheet cache key matches the current CSS and fills the workspace", async () => {
+  const html = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("../../design-sistem/historical-data-bundle.css", import.meta.url), "utf8");
+  const stylesheet = html.match(/href="([^"]*historical-data-bundle\.css\?v=([^"]+))"/);
+  const cssVersion = css.match(/\/\* Version: ([^*]+) \*\//);
+  assert.ok(stylesheet, "Bundle stylesheet is loaded by the SPA entry point");
+  assert.ok(cssVersion, "Bundle stylesheet declares its version");
+  assert.equal(stylesheet[2], cssVersion[1].trim(), "entry point cache key must match stylesheet version");
+  assert.match(css, /\.historical-bundle-shell\s*\{[^}]*display:flex/s);
+  assert.match(css, /\.historical-bundle-frame\s*\{[^}]*width:100%[^}]*flex:1 1 auto/s);
+});
