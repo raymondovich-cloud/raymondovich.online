@@ -1,4 +1,4 @@
-/* Version: 1.0.0 */
+/* Version: 1.0.1 */
 /* Updated: 2026-12-05 */
 
 "use strict";
@@ -254,7 +254,7 @@ $("start").addEventListener("click", async () => {
   $("sharePanel").hidden = true;
   $("shareUrl").value = "";
   $("resultList").replaceChildren();
-  $("bar").style.width = "0%";
+  $("bar").value = 0;
   $("status").classList.remove("bad");
 
   const days = Number($("days").value);
@@ -287,7 +287,7 @@ $("start").addEventListener("click", async () => {
           quarantine_csv: data.invalid.length ? makeCsv(data.invalid) : ""
         });
         done += 1;
-        $("bar").style.width = (done / total * 100) + "%";
+        $("bar").value = done / total * 100;
         $("status").textContent = "Готово наборов: " + done + " из " + total + ".";
         await sleep(350);
       }
