@@ -1,18 +1,22 @@
 # AI Traders — план реализации
 
-## Фаза 0. Основание
+## Фаза 0. Основание и миграция
 
 - [x] Зафиксировать продуктовую границу: один раздел AI Traders.
 - [x] Зафиксировать использование общего Supabase Auth проекта Raymondovich.
 - [x] Зафиксировать отдельный backend и Bybit как первую биржу.
 - [x] Зафиксировать запрет live trading на начальном этапе.
-- [ ] Проверить фактическое состояние ветки, существующего frontend/auth-кода и GitHub Pages deployment.
-- [ ] Проверить конфигурацию Supabase Auth, CORS и текущую серверную модель owner authorization без изменения production.
-- [ ] Сверить репозиторий торгового загрузчика и сохранить уже проверенные функции.
+- [x] Создать базовую структуру репозитория и публичную заглушку.
+- [x] Перенести Python-код загрузки и проверки рыночных данных.
+- [x] Перенести baseline backtesting engine и его тесты.
+- [x] Перенести GitHub Actions и браузерный инструмент загрузки шести наборов.
+- [ ] Подтвердить выполнение тестов и GitHub Actions после переноса.
+- [ ] Проверить фактическую конфигурацию Supabase Auth, CORS и серверную модель owner authorization без изменения production.
+- [ ] Сверить и зафиксировать актуальные данные/артефакты из старого репозитория; generated market datasets не переносить в Git.
 
 ## Фаза 1. Закрытая оболочка сайта
 
-- [ ] Публичная страница с текстом «Сайт в разработке».
+- [x] Публичная страница с текстом «Сайт в разработке».
 - [ ] Авторизация существующим аккаунтом экосистемы.
 - [ ] Защищённое состояние приложения.
 - [ ] Единственная вкладка AI Traders.
@@ -21,20 +25,21 @@
 
 ## Фаза 2. Trading backend foundation
 
-- [ ] Python service skeleton и конфигурация окружений.
-- [ ] Health endpoint и authenticated API.
-- [ ] Контракт frontend ↔ backend.
-- [ ] Bybit market-data adapter без торговых ключей.
-- [ ] Нормализация и проверка исторических свечей.
-- [ ] Детерминированные тесты данных.
+- [x] Перенести существующий Python research engine.
+- [ ] Спроектировать HTTP API и health endpoint.
+- [ ] Реализовать серверную проверку Supabase JWT.
+- [ ] Зафиксировать контракт frontend ↔ backend.
+- [ ] Разделить текущий Python пакет на application/domain/adapters без регрессий.
+- [ ] Проверить Bybit market-data adapter в целевом окружении.
 
 ## Фаза 3. Research & backtesting
 
-- [ ] Registry стратегий и параметров.
-- [ ] Feature pipeline.
-- [ ] Backtesting engine с комиссиями, funding и slippage.
-- [ ] Учёт временного порядка и защита от look-ahead bias.
-- [ ] Out-of-sample и walk-forward validation.
+- [x] Перенести baseline backtesting engine.
+- [ ] Проверить backtest после миграции в новом каталоге.
+- [ ] Подключить исторические funding rates.
+- [ ] Улучшить реалистичность fees, spread и slippage.
+- [ ] Реализовать out-of-sample и walk-forward validation.
+- [ ] Добавить registry стратегий и параметров.
 - [ ] Сравнение с baseline.
 - [ ] UI для экспериментов и результатов.
 
