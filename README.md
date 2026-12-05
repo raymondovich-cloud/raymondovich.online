@@ -25,6 +25,7 @@
 - [Разработка стратегии](docs/trading/strategy-development.md)
 - [План реализации](docs/trading/roadmap.md)
 - [Состояние перенесённого торгового движка](docs/trading/engine-current-state.md)
+- [Bybit Mark Price Downloader](docs/trading/mark-price-downloader.md)
 
 ## Перенесённый функционал
 
