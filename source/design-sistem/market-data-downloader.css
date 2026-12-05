@@ -1,4 +1,4 @@
-/* Version: 1.0.6 */
+/* Version: 1.0.7 */
 /* Updated: 2026-12-05 */
 
 html,
@@ -53,6 +53,7 @@ body {
   font-size: 14px;
   line-height: 1.5;
   white-space: pre-wrap;
+  color: #aeb4bf;
 }
 .market-downloader progress.progress {
   display: block;
