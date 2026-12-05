@@ -34,7 +34,7 @@ test("Mark Price route stores and returns exactly two BTCUSDT datasets", async (
   const env = createEnv();
   const body = {
     schema_version: 1, price_type: "MARK_PRICE", days: 7,
-    datasets: [markDataset("15m"), markDataset("1h")]
+    datasets: await Promise.all([markDataset("15m"), markDataset("1h")])
   };
   const response = await worker.fetch(new Request("https://share.example/api/share/mark-price", {
     method: "POST",
@@ -58,7 +58,7 @@ test("Mark Price route stores and returns exactly two BTCUSDT datasets", async (
 
 test("Mark Price route rejects incomplete and duplicate dataset matrices", async () => {
   const env = createEnv();
-  for (const datasets of [[markDataset("15m")], [markDataset("15m"), markDataset("15m")]]) {
+  for (const datasets of [[await markDataset("15m")], await Promise.all([markDataset("15m"), markDataset("15m")])]) {
     const response = await worker.fetch(new Request("https://share.example/api/share/mark-price", {
       method: "POST",
       headers: { Origin: "https://raymondovich.online", "Content-Type": "application/json" },
