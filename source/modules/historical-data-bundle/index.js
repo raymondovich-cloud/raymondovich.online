@@ -1,6 +1,6 @@
-/* Version: 1.0.0 */
+/* Version: 1.0.1 */
 /* Updated: 2026-12-05 */
-import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.2.0";
+import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.3.0";
 import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.2.0";
 export function renderHistoricalDataBundle(container, user, onSignOut) {
   container.innerHTML = `

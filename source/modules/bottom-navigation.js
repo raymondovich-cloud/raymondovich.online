@@ -1,4 +1,4 @@
-/* Version: 1.2.0 */
+/* Version: 1.3.0 */
 /* Updated: 2026-12-05 */
 
 export function bottomNavigationMarkup(activeRoute = "") {
@@ -24,7 +24,14 @@ export function bottomNavigationMarkup(activeRoute = "") {
         </svg>
         <span class="workspace-bottom-nav__label">Mark Price</span>
       </a>
-      <a class="workspace-bottom-nav__item${bundleActive ? " is-active" : ""}" href="/#historical-data-bundle"${bundleActive ? ' aria-current="page"' : ""}><span class="workspace-bottom-nav__label">Bundle</span></a>
+      <a class="workspace-bottom-nav__item${bundleActive ? " is-active" : ""}"
+        href="/#historical-data-bundle"${bundleActive ? ' aria-current="page"' : ""}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"></path>
+          <path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1V21"></path>
+        </svg>
+        <span class="workspace-bottom-nav__label">Bundle</span>
+      </a>
     </nav>
   `;
 }

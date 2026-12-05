@@ -1,4 +1,4 @@
-/* Version: 1.0.2 */
+/* Version: 1.0.3 */
 /* Updated: 2026-12-05 */
 
 html, body { min-height: 100%; margin: 0; color: #f4f5f7; background: #111318; }
@@ -21,7 +21,7 @@ html, body { min-height: 100%; margin: 0; color: #f4f5f7; background: #111318; }
 .mark-downloader button:disabled { opacity: .5; cursor: not-allowed; }
 .mark-downloader button.primary { margin-top: 16px; border-color: #f28b35; color: #171717; background: #f28b35; font-weight: 750; }
 .mark-downloader .note { font-size: 13px; }
-.mark-downloader .status { overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+.mark-downloader .status { overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; white-space: pre-wrap; color: #aeb4bf; }
 .mark-downloader progress { display: block; width: 100%; height: 8px; margin: 12px 0; accent-color: #f28b35; }
 .mark-downloader .result { padding: 14px 0; border-top: 1px solid #343b47; }
 .mark-downloader .result h3 { margin: 0 0 8px; font-size: 16px; }
