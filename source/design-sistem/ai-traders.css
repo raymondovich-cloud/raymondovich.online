@@ -1,4 +1,4 @@
-/* Version: 1.1.1 */
+/* Version: 1.1.2 */
 /* Updated: 2026-12-05 */
 
 .application-root {
@@ -113,3 +113,62 @@
 .account-profile__row span { color: #969daa; font-size: 11px; }
 .account-profile__row strong { overflow-wrap: anywhere; color: #f0f1f3; font-size: 13px; font-weight: 600; }
 .account-profile__row .account-profile__role { color: #f2a66c; }
+
+/* Fixed workspace bottom navigation */
+.workspace-bottom-nav {
+  position: fixed;
+  z-index: 30;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 9px 16px calc(9px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(255 255 255 / 9%);
+  background: rgb(20 22 27 / 94%);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+.workspace-bottom-nav__item {
+  display: inline-flex;
+  min-height: 48px;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: #a7aab3;
+  text-decoration: none;
+  transition: color .18s ease, background .18s ease, border-color .18s ease;
+}
+.workspace-bottom-nav__item svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.workspace-bottom-nav__item.is-active {
+  border-color: rgb(242 138 54 / 22%);
+  color: #f2a66c;
+  background: rgb(242 138 54 / 10%);
+}
+.workspace-bottom-nav__label {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-traders-shell,
+.market-downloader-shell { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+@media (max-width: 420px) {
+  .workspace-bottom-nav { padding-right: 10px; padding-left: 10px; }
+  .workspace-bottom-nav__item { width: 100%; padding: 0 12px; }
+  .workspace-bottom-nav__label { font-size: 11px; }
+}
