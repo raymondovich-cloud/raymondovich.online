@@ -279,7 +279,7 @@ document.addEventListener("submit", async event => {
   if (action) await action(form);
 });
 
-window.addEventListener("hashchange", render);
+document.addEventListener("input", event => {\n  if (event.target?.name === "username") event.target.value = event.target.value.toLowerCase();\n});\n\nwindow.addEventListener("hashchange", render);
 const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") {
     if (location.hash !== "#update-password") location.hash = "#update-password";
