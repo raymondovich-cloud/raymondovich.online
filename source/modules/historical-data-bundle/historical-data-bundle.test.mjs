@@ -79,14 +79,14 @@ test("zipBundle creates a valid ZIP archive with all supplied files", () => {
 
 test("buildBundleFiles exports five CSVs, five manifests and the bundle manifest", () => {
   const start = source.indexOf("function buildBundleFiles(");
-  const end = source.indexOf("\\nasync function request(", start);
+  const end = source.indexOf("\nasync function request(", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const context = {};
-  vm.runInNewContext(source.slice(start, end) + "\\nglobalThis.testBuildBundleFiles = buildBundleFiles;", context);
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testBuildBundleFiles = buildBundleFiles;", context);
   const datasets = Array.from({ length: 5 }, (_, index) => ({
     filename: `BTCUSDT_dataset_${index}.csv`,
-    csv: `timestamp\\n${index}`,
+    csv: `timestamp\n${index}`,
     manifest: { row_count: 1 }
   }));
   const files = context.testBuildBundleFiles(datasets, '{"datasets":5}');
