@@ -148,3 +148,22 @@ test("Bundle has ZIP-only combined export and no share-link workflow", async () 
   assert.match(source, /Скачать весь Bundle одним ZIP-файлом/);
   assert.doesNotMatch(source, /Скачать общий Manifest пакета/);
 });
+
+test("period selector accepts supported presets including twelve months", () => {
+  const start = source.indexOf("function parsePeriodDays(");
+  const end = source.indexOf("\nasync function candles(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const context = {};
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testParsePeriodDays = parsePeriodDays;", context);
+  for (const days of [7, 30, 90, 365]) assert.equal(context.testParsePeriodDays(String(days)), days);
+  assert.throws(() => context.testParsePeriodDays("366"), /от 1 до 365 дней/);
+  assert.throws(() => context.testParsePeriodDays("0"), /от 1 до 365 дней/);
+  assert.throws(() => context.testParsePeriodDays("1.5"), /от 1 до 365 дней/);
+});
+
+test("Bundle UI exposes the twelve-month period and keeps 24 months gated", async () => {
+  const html = await readFile(new URL("../../../tools/historical-data-bundle/index.html", import.meta.url), "utf8");
+  assert.match(html, /value="365">365 дней \(12 месяцев\)/);
+  assert.match(html, /Расширение до 24 месяцев добавим только после проверки полноты 12-месячной базы/);
+});
