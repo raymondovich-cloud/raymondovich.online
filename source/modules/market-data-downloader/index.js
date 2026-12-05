@@ -1,14 +1,15 @@
-/* Version: 1.0.0 */
+/* Version: 1.0.1 */
 /* Updated: 2026-12-05 */
 
+import { accountProfileMarkup, bindAccountProfile } from "../account-profile.js";
+
 export function renderMarketDataDownloader(container, user, onSignOut) {
-  const identity = user?.email || "Аккаунт Raymondovich";
   container.innerHTML = `
     <div class="market-downloader-shell">
       <header class="market-downloader-shell__header">
         <a class="market-downloader-shell__brand" href="/#ai-traders">RAYMONDOVICH / AI TRADERS</a>
         <div class="market-downloader-shell__account">
-          <span class="market-downloader-shell__identity"></span>
+          ${accountProfileMarkup()}
           <a class="market-downloader-shell__back" href="/#ai-traders">К инструментам</a>
           <button class="market-downloader-shell__signout" type="button" data-sign-out>Выйти</button>
         </div>
@@ -23,6 +24,6 @@ export function renderMarketDataDownloader(container, user, onSignOut) {
       ></iframe>
     </div>
   `;
-  container.querySelector(".market-downloader-shell__identity").textContent = identity;
+  bindAccountProfile(container, user);
   container.querySelector("[data-sign-out]").addEventListener("click", onSignOut);
 }
