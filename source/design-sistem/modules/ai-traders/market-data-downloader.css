@@ -1,0 +1,11 @@
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#111318;color:#f4f5f7}
+*{box-sizing:border-box}body{margin:0;padding:24px 16px 48px;max-width:760px;margin-inline:auto}
+header{margin:12px 0 24px}h1{font-size:27px;line-height:1.15;margin:0 0 9px}p{color:#aeb4bf;line-height:1.5}
+.card{background:#1b1f27;border:1px solid #303642;border-radius:16px;padding:18px;margin:14px 0}
+label{display:block;font-weight:600;margin-bottom:8px}select,button{font:inherit;border-radius:11px;padding:13px;border:1px solid #414957;background:#252b35;color:#fff;width:100%}
+button.primary{background:#f28b35;border-color:#f28b35;color:#171717;font-weight:700;margin-top:16px}
+button:disabled{opacity:.5}small,.muted{color:#aeb4bf}.status{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.progress{height:8px;background:#303642;border-radius:8px;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:#f28b35;transition:width .2s}
+.result{border-top:1px solid #343b47;padding:14px 0}.result h3{margin:0 0 8px;font-size:16px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.actions button{font-size:13px;padding:10px}
+.note{font-size:13px}.good{color:#8fdbad}.warn{color:#ffd08a}.bad{color:#ff9292}
+.share-box{display:grid;gap:10px;margin:12px 0}.share-box input{width:100%;min-width:0;padding:12px;border:1px solid #414957;border-radius:10px;background:#111720;color:#fff;font-size:13px}.share-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.share-actions button{font-size:13px;padding:10px}
