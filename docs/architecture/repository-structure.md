@@ -32,7 +32,8 @@ raymondovich.online/
 │   │   ├── projects/
 │   │   ├── ai-traders/
 │   │   ├── market-data-downloader/
-│   │   ├── mark-price-downloader/\n│   ├── historical-data-bundle/\n│   │   ├── historical-data-bundle/
+│   │   ├── mark-price-downloader/
+│   │   ├── historical-data-bundle/
 │   │   ├── bottom-navigation.js
 │   │   └── workspace-header.js
 │   ├── domain/

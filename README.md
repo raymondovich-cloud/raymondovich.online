@@ -1,6 +1,6 @@
 # Raymondovich.online
 
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Updated:** 2026-12-05
 
 Закрытая рабочая часть экосистемы Raymondovich. После авторизации администратора открывается каталог проектов. Сейчас в нём доступен **AI System Trader** с инструментами Bybit Market Data Downloader, Bybit Mark Price Downloader и Historical Data Bundle.
@@ -11,7 +11,7 @@
 - Вход и восстановление доступа доступны через hash-маршруты `/#login` и `/#login/forgot-password`.
 - После успешного входа администратора открывается `/#projects` — каталог доступных проектов.
 - Рабочая область AI System Trader открывается через `/#ai-system-trader`; административный доступ серверно подтверждается Edge Function `admin-access` и разрешён только существующему аккаунту Raymondovich.
-- Внутри AI System Trader доступны `/#market-data-downloader`, `/#mark-price-downloader` и `/#historical-data-bundle`. Нижняя навигация с этими двумя инструментами отображается только внутри проекта.
+- Внутри AI System Trader доступны `/#market-data-downloader`, `/#mark-price-downloader` и `/#historical-data-bundle`. Нижняя навигация с тремя инструментами отображается только внутри проекта.
 - Старый маршрут `/#ai-traders` перенаправляется на `/#ai-system-trader`; старые `.html` адреса сохранены как совместимые перенаправления на hash-маршруты.
 - Кнопка «Включить бота» пока является отключённой заглушкой. Telegram-сигналы не отправляются, состояние бота не меняется.
 - Python trading engine и исследовательские инструменты находятся в `services/trading-engine/`.
@@ -27,7 +27,8 @@
 - [Разработка стратегии](docs/trading/strategy-development.md)
 - [План реализации](docs/trading/roadmap.md)
 - [Состояние перенесённого торгового движка](docs/trading/engine-current-state.md)
-- [Bybit Mark Price Downloader](docs/trading/mark-price-downloader.md)\n- [Bybit Historical Data Bundle](docs/trading/historical-data-bundle.md)
+- [Bybit Mark Price Downloader](docs/trading/mark-price-downloader.md)
+- [Bybit Historical Data Bundle](docs/trading/historical-data-bundle.md)
 
 ## Перенесённый функционал
 
