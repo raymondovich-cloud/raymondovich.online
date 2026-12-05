@@ -1,4 +1,4 @@
-/* Version: 1.2.0 */
+/* Version: 1.3.0 */
 /* Updated: 2026-12-05 */
 
 /**
@@ -8,8 +8,8 @@
  */
 
 import { supabaseAuth } from "../infrastructure/auth/supabase-auth.js?v=1.1.1";
-import { renderAiTraders } from "../modules/ai-traders/ai-traders.js?v=1.0.3";
-import { renderMarketDataDownloader } from "../modules/market-data-downloader/index.js?v=1.0.3";
+import { renderAiTraders } from "../modules/ai-traders/ai-traders.js?v=1.0.4";
+import { renderMarketDataDownloader } from "../modules/market-data-downloader/index.js?v=1.0.4";
 import { renderMarkPriceDownloader } from "../modules/mark-price-downloader/index.js?v=1.0.0";
 
 const root = document.querySelector("#application-root");
