@@ -18,6 +18,8 @@ jobs:
       - name: Verify share API and temporary storage
         run: |
           node --input-type=module <<'NODE'
+          // The currently deployed Worker still has the legacy GitHub Pages origin allowlisted.
+          // Switch this test to raymondovich.online after the Worker code is deployed.
           const base = "https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev";
           const healthResponse = await fetch(base + "/health");
           if (!healthResponse.ok) throw new Error("Health check failed: HTTP " + healthResponse.status);
@@ -49,7 +51,7 @@ jobs:
           const uploadResponse = await fetch(base + "/api/share", {
             method: "POST",
             headers: {
-              "Origin": "https://raymondovich.online",
+              "Origin": "https://raymondovich-cloud.github.io",
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
