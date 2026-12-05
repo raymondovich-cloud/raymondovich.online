@@ -1,0 +1,80 @@
+name: Market data quality audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: Inclusive UTC start (ISO-8601, e.g. 2026-11-01T00:00:00Z)
+        required: true
+        type: string
+      end:
+        description: Exclusive UTC end (ISO-8601, e.g. 2026-12-01T00:00:00Z)
+        required: true
+        type: string
+      symbols:
+        description: Space-separated USDT perpetual symbols
+        required: true
+        default: BTCUSDT ETHUSDT SOLUSDT
+        type: string
+      intervals:
+        description: Space-separated intervals
+        required: true
+        default: 15m 1h
+        type: string
+      bybit_base_url:
+        description: Official Bybit public REST host (default api.bybit.com; api.bytick.com is an official alternative)
+        required: true
+        default: https://api.bytick.com
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r services/trading-engine/requirements.txt
+
+      - name: Audit Bybit against independent exchanges
+        env:
+          AUDIT_START: ${{ inputs.start }}
+          AUDIT_END: ${{ inputs.end }}
+          AUDIT_SYMBOLS: ${{ inputs.symbols }}
+          AUDIT_INTERVALS: ${{ inputs.intervals }}
+          BYBIT_BASE_URL: ${{ inputs.bybit_base_url }}
+        run: |
+          AUDIT_START="$(printf '%s' "$AUDIT_START" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          AUDIT_END="$(printf '%s' "$AUDIT_END" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          AUDIT_SYMBOLS="$(printf '%s' "$AUDIT_SYMBOLS" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          AUDIT_INTERVALS="$(printf '%s' "$AUDIT_INTERVALS" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          read -r -a SYMBOL_ARRAY <<< "$AUDIT_SYMBOLS"
+          read -r -a INTERVAL_ARRAY <<< "$AUDIT_INTERVALS"
+          cd services/trading-engine && python -m src.market_data.audit_cli \
+            --start "$AUDIT_START" \
+            --end "$AUDIT_END" \
+            --symbols "${SYMBOL_ARRAY[@]}" \
+            --intervals "${INTERVAL_ARRAY[@]}" \
+            --bybit-base-url "$BYBIT_BASE_URL"
+
+      - name: Upload audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bybit-market-data-audit
+          path: services/trading-engine/data/quality_audit/
+          if-no-files-found: warn
+          retention-days: 14
