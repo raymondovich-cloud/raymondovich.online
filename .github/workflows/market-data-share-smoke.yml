@@ -5,6 +5,7 @@ on:
     paths:
       - "source/modules/ai-traders/views/market-data-downloader/index.html"
       - "services/market-data-share/worker.js"
+      - "services/market-data-share/test-worker.mjs"
       - ".github/workflows/market-data-share-smoke.yml"
   workflow_dispatch:
 
@@ -18,8 +19,6 @@ jobs:
       - name: Verify share API and temporary storage
         run: |
           node --input-type=module <<'NODE'
-          // The currently deployed Worker still has the legacy GitHub Pages origin allowlisted.
-          // Switch this test to raymondovich.online after the Worker code is deployed.
           const base = "https://ai-sistem-treader-share.shkeltinsh-b-r.workers.dev";
           const healthResponse = await fetch(base + "/health");
           if (!healthResponse.ok) throw new Error("Health check failed: HTTP " + healthResponse.status);
@@ -74,4 +73,39 @@ jobs:
           }
           console.log("Share API smoke test passed; six datasets stored and retrieved.");
           console.log("Test share expires at: " + upload.expires_at);
+
+          const { createHash } = await import("node:crypto");
+          const markDatasets = [];
+          for (const interval of ["15m", "1h"]) {
+            const csv = "timestamp,timestamp_ms,symbol,interval,price_type,open,high,low,close\\n2026-01-01T00:00:00Z,1767225600000,BTCUSDT," + interval + ",MARK_PRICE,1,1,1,1";
+            markDatasets.push({
+              symbol: "BTCUSDT", interval, price_type: "MARK_PRICE",
+              expected: 1, received: 1, missing: 0, duplicates: 0,
+              out_of_range: 0, invalid_timestamps: 0,
+              valid_count: 1, invalid_count: 0, page_count: 1,
+              start: "2026-01-01T00:00:00Z", end: "2026-01-01T00:15:00Z",
+              csv,
+              manifest: { price_type: "MARK_PRICE", csv_sha256: createHash("sha256").update(csv, "utf8").digest("hex") },
+              quarantine_csv: ""
+            });
+          }
+          const markUploadResponse = await fetch(base + "/api/share/mark-price", {
+            method: "POST",
+            headers: { "Origin": "https://raymondovich.online", "Content-Type": "application/json" },
+            body: JSON.stringify({ schema_version: 1, price_type: "MARK_PRICE", days: 1, datasets: markDatasets })
+          });
+          const markUpload = await markUploadResponse.json();
+          if (!markUploadResponse.ok || !markUpload.ok || !markUpload.url) {
+            throw new Error("Mark Price share upload failed: HTTP " + markUploadResponse.status + " " + JSON.stringify(markUpload));
+          }
+          const markSharedResponse = await fetch(markUpload.url, { headers: { "Origin": "https://raymondovich.online" } });
+          if (!markSharedResponse.ok) throw new Error("Mark Price shared link read failed: HTTP " + markSharedResponse.status);
+          const markShared = await markSharedResponse.json();
+          if (markShared.price_type !== "MARK_PRICE" || markShared.schema_version !== 2 ||
+              !Array.isArray(markShared.datasets) || markShared.datasets.length !== 2 ||
+              markShared.datasets.some((item) => item.price_type !== "MARK_PRICE")) {
+            throw new Error("Mark Price shared package is incomplete or has the wrong price type");
+          }
+          console.log("Mark Price share API smoke test passed; BTCUSDT 15m and 1h datasets stored and retrieved.");
+          console.log("Mark Price test share id: " + markUpload.id);
           NODE
