@@ -15,3 +15,8 @@ The same package can also be stored by the Market Data Share Worker through `POS
 
 ## Network behavior
 Bybit requests are direct browser GETs. CORS, HTTP 403, rate-limit, malformed responses, and network failures are surfaced. No proxy is used to bypass regional restrictions. The GitHub Actions historical loader remains a separate validation path; a successful browser download is still required before Stage 8 point 4 can be closed.
+
+
+## Точность агрегации 1h
+
+Проверка 1h против четырёх 15m свечей выполняется точной десятичной арифметикой над строковыми значениями Bybit. Для суммирования Base/Quote Volume и сравнения OHLC нельзя использовать JavaScript `Number`: двоичная погрешность на больших Quote Volume могла превышать допуск и ошибочно помечать корректные часовые свечи как invalid. В регрессионном тесте зафиксирован реальный вектор из пользовательского Bundle за 2026-11-29 13:00 UTC; прежний расчёт через `Number` давал `608236520.5593001` вместо `608236520.5593`.
