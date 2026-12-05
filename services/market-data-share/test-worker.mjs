@@ -21,7 +21,7 @@ async function markDataset(interval) {
   const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   return {
     symbol: "BTCUSDT", interval, price_type: "MARK_PRICE",
-    expected: 1, received: 1, missing: 0, duplicates: 0,
+    expected: 1, received: 1, missing: 0, duplicates: 0, out_of_range: 0,
     valid_count: 1, invalid_count: 0, page_count: 1,
     start: "2026-01-01T00:00:00Z", end: "2026-01-01T00:15:00Z",
     csv, manifest: { price_type: "MARK_PRICE", csv_sha256: hash }, quarantine_csv: ""
