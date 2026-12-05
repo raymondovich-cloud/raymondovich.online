@@ -66,6 +66,14 @@ test("Mark Price route rejects incomplete and duplicate dataset matrices", async
   }
 });
 
+test("www origin remains allowed for existing site compatibility", async () => {
+  const response = await worker.fetch(new Request("https://share.example/health", {
+    headers: { Origin: "https://www.raymondovich.online" }
+  }), createEnv());
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://www.raymondovich.online");
+});
+
 test("Mark Price route rejects unapproved origins", async () => {
   const response = await worker.fetch(new Request("https://share.example/api/share/mark-price", {
     method: "POST",
