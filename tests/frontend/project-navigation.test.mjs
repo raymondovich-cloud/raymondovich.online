@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+test("successful administrator authentication opens the project directory", async () => {
+  const router = await read("../../source/app/router.js");
+  assert.match(router, /navigate\(isAdmin \? "projects" : "access-denied", true\)/);
+  assert.match(router, /renderProjects\(root, user, onSignOut\)/);
+});
+
+test("project directory has no project-specific bottom navigation", async () => {
+  const projects = await read("../../source/modules/projects/projects.js");
+  assert.match(projects, /href="\/#ai-system-trader"/);
+  assert.match(projects, /AI System Trader/);
+  assert.doesNotMatch(projects, /bottomNavigationMarkup/);
+});
+
+test("legacy AI Traders route redirects to the renamed project route", async () => {
+  const router = await read("../../source/app/router.js");
+  assert.match(router, /if \(route === "ai-traders"\)\s*\{\s*navigate\("ai-system-trader", true\)/);
+});
+
+test("project workspace contains a non-operational bot placeholder and its own navigation", async () => {
+  const project = await read("../../source/modules/ai-traders/ai-traders.js");
+  assert.match(project, /AI System Trader/);
+  assert.match(project, /Raymondovich Trading/);
+  assert.match(project, /Разработка торговой системы/);
+  assert.match(project, /disabled aria-describedby="bot-control-note"/);
+  assert.match(project, /Telegram-сигналы не отправляются/);
+  assert.match(project, /bottomNavigationMarkup\(\)/);
+});
+
+test("both data tools remain inside the project and use the shared bottom navigation", async () => {
+  const market = await read("../../source/modules/market-data-downloader/index.js");
+  const mark = await read("../../source/modules/mark-price-downloader/index.js");
+  for (const source of [market, mark]) {
+    assert.match(source, /#ai-system-trader/);
+    assert.match(source, /bottomNavigationMarkup\(/);
+    assert.match(source, /Raymondovich Trading/);
+  }
+});

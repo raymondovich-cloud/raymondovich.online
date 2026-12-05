@@ -1,16 +1,18 @@
-/* Version: 1.3.0 */
+/* Version: 1.4.0 */
 /* Updated: 2026-12-05 */
 
 /**
  * Hash-based SPA router for raymondovich.online.
  * Public routes: #home, #login, #login/forgot-password.
- * Protected routes: #ai-traders, #market-data-downloader, #access-denied.
+ * Protected routes: #projects, #ai-system-trader and project tools.
+ * Legacy #ai-traders redirects to #ai-system-trader.
  */
 
 import { supabaseAuth } from "../infrastructure/auth/supabase-auth.js?v=1.1.1";
-import { renderAiTraders } from "../modules/ai-traders/ai-traders.js?v=1.0.4";
-import { renderMarketDataDownloader } from "../modules/market-data-downloader/index.js?v=1.0.4";
-import { renderMarkPriceDownloader } from "../modules/mark-price-downloader/index.js?v=1.0.0";
+import { renderProjects } from "../modules/projects/projects.js?v=1.0.0";
+import { renderAiTraders } from "../modules/ai-traders/ai-traders.js?v=1.1.0";
+import { renderMarketDataDownloader } from "../modules/market-data-downloader/index.js?v=1.0.5";
+import { renderMarkPriceDownloader } from "../modules/mark-price-downloader/index.js?v=1.0.1";
 
 const root = document.querySelector("#application-root");
 let routeVersion = 0;
@@ -67,13 +69,12 @@ function loginMarkup(recovery = false) {
 }
 
 function deniedMarkup(user) {
-  const identity = user?.email || "Вы вошли в аккаунт Raymondovich.";
   return `
     <main class="auth-page">
       <section class="auth-panel" aria-labelledby="denied-title">
         <a class="auth-brand" href="/#home">RAYMONDOVICH</a>
         <h1 class="auth-heading" id="denied-title">Доступ ограничен</h1>
-        <p class="auth-description">Вы вошли в аккаунт Raymondovich, но раздел AI Traders доступен только администратору экосистемы.</p>
+        <p class="auth-description">Вы вошли в аккаунт Raymondovich, но AI System Trader доступен только администратору экосистемы.</p>
         <p class="auth-message" data-account-message role="status" aria-live="polite"></p>
         <div class="auth-form">
           <button class="auth-submit" type="button" data-sign-out>Выйти из аккаунта</button>
@@ -111,7 +112,7 @@ function bindLogin() {
       const user = await supabaseAuth.getUser();
       if (!user?.id) throw new Error("Не удалось подтвердить сессию. Повторите вход.");
       const isAdmin = await supabaseAuth.checkAdminAccess();
-      navigate(isAdmin ? "ai-traders" : "access-denied", true);
+      navigate(isAdmin ? "projects" : "access-denied", true);
     } catch (error) {
       if (error?.status === 403) {
         navigate("access-denied", true);
@@ -149,14 +150,23 @@ async function renderRoute() {
       const user = await supabaseAuth.getUser();
       if (currentVersion !== routeVersion || !user?.id) return;
       const isAdmin = await supabaseAuth.checkAdminAccess();
-      if (currentVersion === routeVersion) navigate(isAdmin ? "ai-traders" : "access-denied", true);
+      if (currentVersion === routeVersion) navigate(isAdmin ? "projects" : "access-denied", true);
     } catch {
       // Keep the login form available if an existing session cannot be checked.
     }
     return;
   }
 
-  if (route === "ai-traders" || route === "market-data-downloader" || route === "mark-price-downloader" || route === "access-denied") {
+  const protectedRoutes = new Set([
+    "projects",
+    "ai-system-trader",
+    "ai-traders",
+    "market-data-downloader",
+    "mark-price-downloader",
+    "access-denied",
+  ]);
+
+  if (protectedRoutes.has(route)) {
     root.innerHTML = '<div class="app-loading" role="status">Проверяем доступ…</div>';
     try {
       const user = await supabaseAuth.getUser();
@@ -167,32 +177,36 @@ async function renderRoute() {
       }
       const isAdmin = await supabaseAuth.checkAdminAccess();
       if (currentVersion !== routeVersion) return;
-      if ((route === "ai-traders" || route === "market-data-downloader" || route === "mark-price-downloader") && !isAdmin) {
+      if (route !== "access-denied" && !isAdmin) {
         navigate("access-denied", true);
         return;
       }
       if (route === "access-denied" && isAdmin) {
-        navigate("ai-traders", true);
+        navigate("projects", true);
         return;
       }
       if (route === "ai-traders") {
-        document.title = "AI Traders — Raymondovich";
-        renderAiTraders(root, user, async () => {
-          await supabaseAuth.signOut();
-          navigate("home", true);
-        });
+        navigate("ai-system-trader", true);
+        return;
+      }
+
+      const onSignOut = async () => {
+        await supabaseAuth.signOut();
+        navigate("home", true);
+      };
+
+      if (route === "projects") {
+        document.title = "Мои проекты — Raymondovich";
+        renderProjects(root, user, onSignOut);
+      } else if (route === "ai-system-trader") {
+        document.title = "AI System Trader — Raymondovich Trading";
+        renderAiTraders(root, user, onSignOut);
       } else if (route === "market-data-downloader") {
-        document.title = "Bybit Market Data Downloader — Raymondovich";
-        renderMarketDataDownloader(root, user, async () => {
-          await supabaseAuth.signOut();
-          navigate("home", true);
-        });
+        document.title = "Bybit Market Data Downloader — Raymondovich Trading";
+        renderMarketDataDownloader(root, user, onSignOut);
       } else if (route === "mark-price-downloader") {
-        document.title = "Bybit Mark Price Downloader — Raymondovich";
-        renderMarkPriceDownloader(root, user, async () => {
-          await supabaseAuth.signOut();
-          navigate("home", true);
-        });
+        document.title = "Bybit Mark Price Downloader — Raymondovich Trading";
+        renderMarkPriceDownloader(root, user, onSignOut);
       } else {
         document.title = "Доступ ограничен — Raymondovich";
         root.innerHTML = deniedMarkup(user);
@@ -202,7 +216,7 @@ async function renderRoute() {
           button.disabled = true;
           button.textContent = "Выходим…";
           try {
-            await supabaseAuth.signOut();
+            await onSignOut();
           } finally {
             navigate("home", true);
           }

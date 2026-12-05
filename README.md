@@ -1,17 +1,19 @@
 # Raymondovich.online
 
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Updated:** 2026-12-05
 
-Закрытая рабочая часть экосистемы Raymondovich. В рабочей области AI Traders доступны исследовательские инструменты, включая **Bybit Market Data Downloader** и отдельный **Bybit Mark Price Downloader**.
+Закрытая рабочая часть экосистемы Raymondovich. После авторизации администратора открывается каталог проектов. Сейчас в нём доступен **AI System Trader** с инструментами Bybit Market Data Downloader и Bybit Mark Price Downloader.
 
 ## Продуктовая граница
 
 - Публичная страница: «Сайт в разработке», кнопка входа расположена в правой части верхней шапки.
 - Вход и восстановление доступа доступны через hash-маршруты `/#login` и `/#login/forgot-password`.
-- Рабочая область AI Traders доступна через `/#ai-traders`; административный доступ серверно подтверждается Edge Function `admin-access` и разрешён только существующему аккаунту `raymondovich`.
-- Bybit Market Data Downloader доступен администратору через `/#market-data-downloader`; Mark Price Downloader — через `/#mark-price-downloader`. Оба раздела защищены той же серверной проверкой администратора.
-- Старые `.html` адреса сохранены как совместимые перенаправления на hash-маршруты.
+- После успешного входа администратора открывается `/#projects` — каталог доступных проектов.
+- Рабочая область AI System Trader открывается через `/#ai-system-trader`; административный доступ серверно подтверждается Edge Function `admin-access` и разрешён только существующему аккаунту Raymondovich.
+- Внутри AI System Trader доступны `/#market-data-downloader` и `/#mark-price-downloader`. Нижняя навигация с этими двумя инструментами отображается только внутри проекта.
+- Старый маршрут `/#ai-traders` перенаправляется на `/#ai-system-trader`; старые `.html` адреса сохранены как совместимые перенаправления на hash-маршруты.
+- Кнопка «Включить бота» пока является отключённой заглушкой. Telegram-сигналы не отправляются, состояние бота не меняется.
 - Python trading engine и исследовательские инструменты находятся в `services/trading-engine/`.
 - Первая целевая биржа — Bybit USDT Perpetual.
 - Telegram — отдельный бот и интеграция, не способ авторизации веб-приложения.
@@ -57,4 +59,4 @@ python -m pytest -q
 
 ## Текущий статус
 
-Публичная заглушка и hash-маршруты входа реализованы. AI Traders, Bybit Market Data Downloader и Bybit Mark Price Downloader открыты только аккаунту `raymondovich`; доступ проверяется серверной Supabase Edge Function `admin-access` с обязательной JWT-проверкой. Остальные пользователи получают отказ в доступе. Клиент загрузчика перенесён, но для формирования общей ссылки Cloudflare Worker должен быть развёрнут с актуальным allowlist `raymondovich.online`; до этого остаётся доступно скачивание каждого CSV отдельно. Python trading engine перенесён, но HTTP API, paper trading и live execution ещё не реализованы. Обновлённый Cloudflare Worker `ai-sistem-treader-share` развёрнут; общая ссылка Mark Price использует `/api/share/mark-price`, а старый Last Price контракт сохранён. Локальная выгрузка и скачивание CSV/Manifest не зависят от Worker.
+Публичная заглушка и hash-маршруты входа реализованы. Каталог проектов, проект AI System Trader и его два инструмента доступны только после серверной Supabase Edge Function `admin-access` с обязательной JWT-проверкой. Остальные пользователи получают отказ в доступе. Нижняя навигация отображается только внутри AI System Trader. Кнопка управления ботом отключена и не вызывает никаких внешних действий. Обновлённый Cloudflare Worker `ai-sistem-treader-share` развёрнут; общая ссылка Mark Price использует `/api/share/mark-price`, а старый Last Price контракт сохранён. Локальная выгрузка и скачивание CSV/Manifest не зависят от Worker. HTTP API торгового движка, paper trading и live execution ещё не реализованы.
