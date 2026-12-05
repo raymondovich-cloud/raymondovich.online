@@ -14,6 +14,8 @@ Each dataset has an individual CSV and JSON manifest with endpoint, API version,
 ## Network behavior
 Bybit requests are direct browser GETs. CORS, HTTP 403, rate-limit, malformed responses, and network failures are surfaced. No proxy is used to bypass regional restrictions. The GitHub Actions historical loader remains a separate validation path; a successful browser download is still required before Stage 8 point 4 can be closed.
 
+## Shared status-line styling
+The dynamic status text in Market Data, Mark Price, and Historical Data Bundle uses the same muted gray `#aeb4bf` in its normal state. When a status message changes to an error, the existing `.bad` state may override that color to communicate the error. Each HTML tool entry point pins its stylesheet with a `?v=` cache key; when a stylesheet changes, update both its CSS header version and the matching HTML cache key. Frontend regression tests verify the three status color rules and the corresponding cache keys.
 
 ## Точность агрегации 1h
 

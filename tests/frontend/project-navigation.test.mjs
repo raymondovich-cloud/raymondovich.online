@@ -79,6 +79,7 @@ test("all three data navigation items include a matching SVG icon", async () => 
   assert.match(nav, /Bundle/);
 });
 
+
 test("live status lines use the same muted gray in all three data tools", async () => {
   const market = await read("../../source/design-sistem/market-data-downloader.css");
   const mark = await read("../../source/design-sistem/mark-price-downloader.css");
@@ -98,6 +99,6 @@ test("data tool stylesheets use refreshed cache keys matching their CSS versions
     const css = await read(cssPath);
     assert.ok(html.includes(cssFile + "?v=" + version));
     assert.ok(css.includes("Version: " + version));
-    assert.match(css, /\\.status[^}]*color:\\s*#aeb4bf/s);
+    assert.match(css, /\.status[^}]*color:\s*#aeb4bf/s);
   }
 });
