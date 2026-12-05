@@ -1,4 +1,4 @@
-const ALLOWED_ORIGINS = new Set(["https://raymondovich.online", "https://raymondovich-cloud.github.io"]);
+const ALLOWED_ORIGINS = new Set(["https://raymondovich.online", "https://www.raymondovich.online", "https://raymondovich-cloud.github.io"]);
 const MAX_BYTES = 15 * 1024 * 1024;
 const TTL_SECONDS = 30 * 24 * 60 * 60;
 const EXPECTED = new Set(["BTCUSDT:15m","BTCUSDT:1h","ETHUSDT:15m","ETHUSDT:1h","SOLUSDT:15m","SOLUSDT:1h"]);
