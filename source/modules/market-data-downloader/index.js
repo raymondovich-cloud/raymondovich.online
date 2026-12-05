@@ -1,7 +1,7 @@
-/* Version: 1.0.3 */
+/* Version: 1.0.4 */
 /* Updated: 2026-12-05 */
 
-import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.0.0";
+import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.1.0";
 import { workspaceHeaderMarkup, bindWorkspaceHeader } from "../workspace-header.js?v=1.0.0";
 
 export function renderMarketDataDownloader(container, user, onSignOut) {
