@@ -7,7 +7,7 @@ export function renderAiTraders(container, user, onSignOut) {
   container.innerHTML = `
     <div class="ai-traders-shell">
       <header class="ai-traders-header">
-        <a class="ai-traders-brand" href="/" aria-label="Raymondovich">RAYMONDOVICH</a>
+        <a class="ai-traders-brand" href="/#home" aria-label="Raymondovich">RAYMONDOVICH</a>
         <div class="ai-traders-account">
           <span class="ai-traders-identity"></span>
           <button class="ai-traders-signout" type="button" data-sign-out>Выйти</button>
