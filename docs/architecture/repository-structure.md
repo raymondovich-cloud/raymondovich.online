@@ -60,7 +60,11 @@ raymondovich.online/
 │   │   │   └── market_data/
 │   │   └── tests/
 │   └── market-data-share/
-│       └── worker.js
+│       ├── worker.js
+│       └── test-worker.mjs
+├── tools/
+│   ├── market-data-downloader/
+│   └── mark-price-downloader/
 └── supabase/
     └── migrations/ (создавать только после аудита и отдельного согласования)
 ```
@@ -68,14 +72,15 @@ raymondovich.online/
 ## Ответственность каталогов
 
 - `source/app`: отдельные контроллеры входа, проверки административного доступа и рабочей области; не содержит торговых алгоритмов.
-- `source/modules`: интерфейс AI Traders, оболочки инструментов Last Price и Mark Price; отдельные страницы инструментов размещаются в `tools/`.
+- `source/modules`: UI AI Traders, роутируемые оболочки Last Price и Mark Price Downloader, общая шапка и нижняя навигация. Полные интерфейсы инструментов находятся в `tools/`.
 - `source/domain/trading`: frontend-safe модели и логика представления домена. Авторитетные торговые расчёты выполняются на backend.
 - `source/infrastructure/auth`: адаптер к существующему Supabase Auth.
 - `source/infrastructure/api`: HTTP-клиент торгового backend.
 - `source/design-sistem`: CSS и визуальные токены; сохраняем принятое в экосистеме написание каталога.
 - `services/trading-engine`: Python-движок получения/проверки данных и baseline backtesting.
 - `services/market-data-share`: исходный Cloudflare Worker для временного обмена публичными рыночными наборами; legacy Last Price контракт `/api/share` сохранён, Mark Price использует `/api/share/mark-price`.
-- `.github/workflows`: тестирование, аудит рыночных данных, пакетный backtest и smoke test сервиса обмена.
+- `tools`: автономные браузерные интерфейсы Last Price и Mark Price Downloader.
+- `.github/workflows`: тестирование, аудит рыночных данных, пакетный backtest, legacy share smoke test и тесты Mark Price Worker.
 - `docs`: архитектура, инструкции, исследовательские ограничения и стратегия разработки.
 
 ## Промежуточное состояние миграции Python
