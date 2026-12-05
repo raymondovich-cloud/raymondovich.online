@@ -101,7 +101,7 @@ test("buildBundleFiles exports five CSVs, five manifests and the bundle manifest
 test("real Bybit Last Price hour is not rejected because of binary floating-point volume summation", () => {
   // Regression vector extracted from the user-provided BTCUSDT bundle (2026-11-29 13:00 UTC).
   const start = source.indexOf("function parseDecimal(");
-  const end = source.indexOf("\nasync function candles(", start);
+  const end = source.indexOf("\nfunction showResult(", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const context = {
