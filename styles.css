@@ -132,7 +132,7 @@ h1 {
 }
 .form-submit { width: 100%; margin-top: 6px; }
 .form-message { min-height: 20px; margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.form-message[data-state="error"] { color: var(--danger); }
+.form-message[data-state="error"] { color: var(--danger); }\n.form-message[data-state="success"] { color: #9bd6a4; }\n.form-submit:disabled { opacity: .65; cursor: wait; transform: none; }\n.account-email { margin: 0 0 22px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 .auth-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 22px; font-size: 12px; }
 .auth-links a { color: var(--muted); text-decoration: none; }
 .auth-links a:hover { color: var(--accent); }
