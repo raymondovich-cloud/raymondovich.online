@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Version: 1.0.0 | Updated: 2026-12-05 -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#101114">
+  <title>Вход в аккаунт — Raymondovich</title>
+  <link rel="stylesheet" href="/source/design-sistem/base/public-placeholder.css">
+  <link rel="stylesheet" href="/source/design-sistem/authentication.css">
+</head>
+<body data-page="login">
+  <main id="auth-root" class="auth-page">
+    <section class="auth-panel" aria-labelledby="auth-title">
+      <a class="auth-brand" href="/">RAYMONDOVICH</a>
+      <h1 class="auth-heading" id="auth-title">Вход в аккаунт</h1>
+      <p class="auth-description">Используйте тот же логин или электронную почту и пароль, что и на raymondovich.ru.</p>
+      <p class="auth-message" data-auth-message role="status" aria-live="polite" hidden></p>
+      <form class="auth-form" data-auth-form novalidate>
+        <label class="auth-field">
+          <span>Логин или электронная почта</span>
+          <input name="identifier" type="text" autocomplete="username" maxlength="254" required>
+        </label>
+        <label class="auth-field">
+          <span>Пароль</span>
+          <input name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        </label>
+        <button class="auth-submit" type="submit">Войти</button>
+      </form>
+      <nav class="auth-links" aria-label="Действия аккаунта">
+        <a href="#forgot-password">Не помню пароль</a>
+        <a href="https://raymondovich.ru/" rel="noopener">Создать аккаунт</a>
+      </nav>
+      <a class="auth-home-link" href="/">На главную</a>
+    </section>
+  </main>
+  <script type="module" src="/source/app/access/login-controller.js"></script>
+</body>
+</html>

@@ -1,16 +1,16 @@
-/* Version: 1.0.0 */
+/* Version: 1.1.0 */
 /* Updated: 2026-12-05 */
 
 /**
  * Browser adapter for the existing Raymondovich Supabase Auth project.
- * This module intentionally uses the same project and username sign-in
- * function as raymondovich.ru. It does not create users or assign roles.
+ * Authentication and identity are shared with raymondovich.ru.
  */
 
 const SUPABASE_URL = "https://yajybgdorhxebbigwjgi.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_2d3FG3DEk49zKUdJDm3VrA_SAwLL1pp";
 const SESSION_STORAGE_KEY = "raymondovich-online-auth-session";
 const USERNAME_SIGN_IN_URL = `${SUPABASE_URL}/functions/v1/username-sign-in`;
+const ADMIN_ACCESS_URL = `${SUPABASE_URL}/functions/v1/admin-access`;
 
 function readStoredSession() {
   try {
@@ -147,26 +147,36 @@ export const supabaseAuth = {
     }
   },
 
+  async checkAdminAccess() {
+    const session = await this.getSession();
+    if (!session) return false;
+
+    const response = await fetch(ADMIN_ACCESS_URL, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${session.access_token}`,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+      cache: "no-store",
+    });
+
+    if (response.status === 403) return false;
+    const payload = await parseResponse(response);
+    return payload.is_admin === true;
+  },
+
   async requestPasswordReset(email) {
     const normalized = String(email || "").trim().toLowerCase();
     if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
       throw new Error("Введите корректный адрес электронной почты.");
     }
 
-    // The existing raymondovich.ru reset flow is already configured in Auth.
-    // Redirect there instead of assuming raymondovich.online is allowlisted.
     return authRequest("/auth/v1/recover", {
       method: "POST",
       redirectTo: "https://raymondovich.ru/",
       body: { email: normalized },
-    });
-  },
-
-  acceptRedirectSession(tokens) {
-    return persistSession({
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token,
-      expires_in: tokens.expires_in,
     });
   },
 

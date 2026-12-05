@@ -5,6 +5,9 @@
 ```
 raymondovich.online/
 ├── index.html
+├── login.html
+├── ai-traders.html
+├── access-denied.html
 ├── CNAME
 ├── .gitignore
 ├── .github/workflows/
@@ -64,7 +67,7 @@ raymondovich.online/
 
 ## Ответственность каталогов
 
-- `source/app`: запуск приложения, маршрутизация и контроль состояния входа; не содержит торговых алгоритмов.
+- `source/app`: отдельные контроллеры входа, проверки административного доступа и рабочей области; не содержит торговых алгоритмов.
 - `source/modules/ai-traders`: интерфейс AI Traders и композиция UI. Сейчас здесь размещён перенесённый браузерный инструмент загрузки рыночных данных.
 - `source/domain/trading`: frontend-safe модели и логика представления домена. Авторитетные торговые расчёты выполняются на backend.
 - `source/infrastructure/auth`: адаптер к существующему Supabase Auth.
