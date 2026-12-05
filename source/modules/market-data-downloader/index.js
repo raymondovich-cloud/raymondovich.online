@@ -1,7 +1,7 @@
 /* Version: 1.0.1 */
 /* Updated: 2026-12-05 */
 
-import { accountProfileMarkup, bindAccountProfile } from "../account-profile.js";
+import { accountProfileMarkup, bindAccountProfile } from "../account-profile.js?v=1.0.1";
 
 export function renderMarketDataDownloader(container, user, onSignOut) {
   container.innerHTML = `
