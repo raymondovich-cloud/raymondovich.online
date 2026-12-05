@@ -15,7 +15,8 @@ raymondovich.online/
 │   ├── tests.yml
 │   ├── backtest-six-datasets.yml
 │   ├── market-data-audit.yml
-│   └── market-data-share-smoke.yml
+│   ├── market-data-share-smoke.yml
+│   └── mark-price-share-worker-tests.yml
 ├── AGENTS.md
 ├── README.md
 ├── manifest.json
@@ -29,12 +30,11 @@ raymondovich.online/
 │   │   ├── README.md
 │   │   └── access/
 │   ├── modules/
-│   │   └── ai-traders/
-│   │       ├── README.md
-│   │       ├── components/
-│   │       └── views/
-│   │           ├── market-data/
-│   │           └── market-data-downloader/
+│   │   ├── ai-traders/
+│   │   ├── market-data-downloader/
+│   │   ├── mark-price-downloader/
+│   │   ├── bottom-navigation.js
+│   │   └── workspace-header.js
 │   ├── domain/
 │   │   └── trading/
 │   │       ├── experiments/
