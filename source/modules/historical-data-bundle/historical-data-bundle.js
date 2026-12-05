@@ -1,4 +1,4 @@
-/* Version: 1.0.0 */
+/* Version: 1.0.1 */
 /* Updated: 2026-12-05 */
 "use strict";
 const BASE="https://api.bybit.com/v5/market/";
@@ -22,23 +22,23 @@ async function request(endpoint,params){
  }throw Error("Превышено число повторных запросов к "+endpoint);
 }
 async function candles(type,frame,datasetStart,datasetEnd,onPage){
- const endpoint=type==="MARK_PRICE"?"mark-price-kline":"kline",map=new Map();let cursor=end-1,previous=null,pages=0,dupes=0,out=0;
- while(cursor>=start){const list=await request(endpoint,{category:"linear",symbol:SYMBOL,interval:frame.api,start:String(start),end:String(cursor),limit:"1000"});pages++;onPage(pages);if(!list.length)break;let oldest=Infinity;
- for(const raw of list){const t=Number(raw?.[0]);if(Number.isSafeInteger(t))oldest=Math.min(oldest,t);if(!Number.isSafeInteger(t)||t<start||t>=end){out++;continue;}if(map.has(t)){dupes++;continue;}
+ const endpoint=type==="MARK_PRICE"?"mark-price-kline":"kline",map=new Map();let cursor=datasetEnd-1,previous=null,pages=0,dupes=0,out=0;
+ while(cursor>=datasetStart){const list=await request(endpoint,{category:"linear",symbol:SYMBOL,interval:frame.api,start:String(datasetStart),end:String(cursor),limit:"1000"});pages++;onPage(pages);if(!list.length)break;let oldest=Infinity;
+ for(const raw of list){const t=Number(raw?.[0]);if(Number.isSafeInteger(t))oldest=Math.min(oldest,t);if(!Number.isSafeInteger(t)||t<datasetStart||t>=datasetEnd){out++;continue;}if(map.has(t)){dupes++;continue;}
  const v=raw.slice(1,type==="MARK_PRICE"?5:7);if(v.length!==(type==="MARK_PRICE"?4:6))throw Error("Некорректная строка "+type);
  const nums=v.map(Number),[o,h,l,c]=nums;const ok=nums.every(Number.isFinite)&&[o,h,l,c].every(x=>x>0)&&h>=Math.max(o,c)&&l<=Math.min(o,c)&&h>=l&&(type==="MARK_PRICE"||(nums[4]>=0&&nums[5]>=0));
  map.set(t,{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:frame.name,price_type:type,open:raw[1],high:raw[2],low:raw[3],close:raw[4],...(type==="LAST_PRICE"?{base_volume:raw[5],quote_volume:raw[6]}:{}),ohlc_valid:String(ok),quality_status:ok?"valid":"invalid",_valid:ok});
  }
- if(!Number.isFinite(oldest)||oldest<=start)break;if(previous!==null&&oldest>=previous)throw Error("Пагинация "+endpoint+" не движется назад");previous=oldest;cursor=oldest-1;if(cursor>=start)await sleep(220);
+ if(!Number.isFinite(oldest)||oldest<=datasetStart)break;if(previous!==null&&oldest>=previous)throw Error("Пагинация "+endpoint+" не движется назад");previous=oldest;cursor=oldest-1;if(cursor>=datasetStart)await sleep(220);
  }
- const rows=[...map.values()].sort((a,b)=>a.timestamp_ms-b.timestamp_ms),present=new Set(rows.map(r=>r.timestamp_ms)),expected=(end-start)/frame.ms;let missing=0;for(let t=start;t<end;t+=frame.ms)if(!present.has(t))missing++;
+ const rows=[...map.values()].sort((a,b)=>a.timestamp_ms-b.timestamp_ms),present=new Set(rows.map(r=>r.timestamp_ms)),expected=(datasetEnd-datasetStart)/frame.ms;let missing=0;for(let t=datasetStart;t<datasetEnd;t+=frame.ms)if(!present.has(t))missing++;
  return {rows,expected,missing,duplicates:dupes,out_of_range:out,pages,invalid:rows.filter(r=>!r._valid).length};
 }
 async function funding(datasetStart,datasetEnd,onPage){
- const map=new Map();let cursor=end-1,previous=null,pages=0,duplicates=0,out=0;
- while(cursor>=start){const list=await request("funding/history",{category:"linear",symbol:SYMBOL,startTime:String(start),endTime:String(cursor),limit:"200"});pages++;onPage(pages);if(!list.length)break;let oldest=Infinity;
- for(const item of list){const t=Number(item?.fundingRateTimestamp);if(!Number.isSafeInteger(t)){out++;continue;}oldest=Math.min(oldest,t);if(t<start||t>=end){out++;continue;}if(map.has(t)){duplicates++;continue;}const rate=Number(item.fundingRate);map.set(t,{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,funding_rate:item.fundingRate,rate_valid:String(Number.isFinite(rate))});}
- if(!Number.isFinite(oldest)||oldest<=start)break;if(previous!==null&&oldest>=previous)throw Error("Пагинация funding/history не движется назад");previous=oldest;cursor=oldest-1;if(cursor>=start)await sleep(220);
+ const map=new Map();let cursor=datasetEnd-1,previous=null,pages=0,duplicates=0,out=0;
+ while(cursor>=datasetStart){const list=await request("funding/history",{category:"linear",symbol:SYMBOL,startTime:String(datasetStart),endTime:String(cursor),limit:"200"});pages++;onPage(pages);if(!list.length)break;let oldest=Infinity;
+ for(const item of list){const t=Number(item?.fundingRateTimestamp);if(!Number.isSafeInteger(t)){out++;continue;}oldest=Math.min(oldest,t);if(t<datasetStart||t>=datasetEnd){out++;continue;}if(map.has(t)){duplicates++;continue;}const rate=Number(item.fundingRate);map.set(t,{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,funding_rate:item.fundingRate,rate_valid:String(Number.isFinite(rate))});}
+ if(!Number.isFinite(oldest)||oldest<=datasetStart)break;if(previous!==null&&oldest>=previous)throw Error("Пагинация funding/history не движется назад");previous=oldest;cursor=oldest-1;if(cursor>=datasetStart)await sleep(220);
  }
  const rows=[...map.values()].sort((a,b)=>a.timestamp_ms-b.timestamp_ms),intervals=rows.slice(1).map((r,i)=>(r.timestamp_ms-rows[i].timestamp_ms)/3600000);
  return {rows,expected:null,missing:null,duplicates,out_of_range:out,pages,interval_hours:intervals};
