@@ -8,8 +8,8 @@
  */
 
 import { supabaseAuth } from "../infrastructure/auth/supabase-auth.js?v=1.1.1";
-import { renderAiTraders } from "../modules/ai-traders/ai-traders.js?v=1.0.1";
-import { renderMarketDataDownloader } from "../modules/market-data-downloader/index.js?v=1.0.1";
+import { renderAiTraders } from "../modules/ai-traders/ai-traders.js?v=1.0.3";
+import { renderMarketDataDownloader } from "../modules/market-data-downloader/index.js?v=1.0.3";
 
 const root = document.querySelector("#application-root");
 let routeVersion = 0;
