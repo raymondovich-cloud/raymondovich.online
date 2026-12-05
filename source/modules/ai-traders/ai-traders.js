@@ -1,15 +1,15 @@
-/* Version: 1.0.0 */
+/* Version: 1.0.1 */
 /* Updated: 2026-12-05 */
 
-export function renderAiTraders(container, user, onSignOut) {
-  const identity = user?.email || "Аккаунт Raymondovich";
+import { accountProfileMarkup, bindAccountProfile } from "../account-profile.js";
 
+export function renderAiTraders(container, user, onSignOut) {
   container.innerHTML = `
     <div class="ai-traders-shell">
       <header class="ai-traders-header">
         <a class="ai-traders-brand" href="/#home" aria-label="Raymondovich">RAYMONDOVICH</a>
         <div class="ai-traders-account">
-          <span class="ai-traders-identity"></span>
+          ${accountProfileMarkup()}
           <button class="ai-traders-signout" type="button" data-sign-out>Выйти</button>
         </div>
       </header>
@@ -41,6 +41,6 @@ export function renderAiTraders(container, user, onSignOut) {
     </div>
   `;
 
-  container.querySelector(".ai-traders-identity").textContent = identity;
+  bindAccountProfile(container, user);
   container.querySelector("[data-sign-out]").addEventListener("click", onSignOut);
 }
