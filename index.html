@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Version: 1.1.0 | Updated: 2026-12-05 -->
+<!-- Version: 2.0.0 | Updated: 2026-12-05 -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
@@ -9,16 +9,11 @@
   <meta name="description" content="Raymondovich — экосистема цифровых проектов.">
   <title>Raymondovich.online</title>
   <link rel="stylesheet" href="/source/design-sistem/base/public-placeholder.css">
+  <link rel="stylesheet" href="/source/design-sistem/authentication.css">
+  <link rel="stylesheet" href="/source/design-sistem/ai-traders.css">
 </head>
 <body>
-  <header class="public-site-header">
-    <a class="public-site-brand" href="/" aria-label="Raymondovich — главная">RAYMONDOVICH</a>
-    <a class="public-placeholder__login" href="/login.html">Войти в аккаунт</a>
-  </header>
-
-  <main class="public-placeholder" aria-labelledby="page-title">
-    <p class="public-placeholder__brand">RAYMONDOVICH.ONLINE</p>
-    <h1 id="page-title">Сайт в разработке</h1>
-  </main>
+  <div id="application-root"></div>
+  <script type="module" src="/source/app/router.js?v=1.0.0"></script>
 </body>
 </html>
