@@ -25,7 +25,7 @@ function csvEscape(value) {
 
 function makeCsv(rows) {
   const columns = ["timestamp", "timestamp_ms", "symbol", "interval", "price_type", "open", "high", "low", "close", "ohlc_valid", "quality_status"];
-  return [columns.join(","), ...rows.map((row) => columns.map((column) => csvEscape(row[column])).join(",")].join("\r\n");
+  return [columns.join(","), ...rows.map((row) => columns.map((column) => csvEscape(row[column])).join(","))].join("\r\n");
 }
 
 function download(name, content, type = "text/csv;charset=utf-8") {
