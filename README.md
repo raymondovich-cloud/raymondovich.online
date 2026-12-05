@@ -3,14 +3,15 @@
 **Version:** 1.2.0  
 **Updated:** 2026-12-05
 
-Закрытая рабочая часть экосистемы Raymondovich. На первом этапе продукт содержит только один раздел — **AI Traders**.
+Закрытая рабочая часть экосистемы Raymondovich. В рабочей области AI Traders доступны исследовательские инструменты, включая **Bybit Market Data Downloader**.
 
 ## Продуктовая граница
 
 - Публичная страница: «Сайт в разработке», кнопка входа расположена в правой части верхней шапки.
-- Вход и восстановление доступа находятся на отдельной странице `/login.html`.
-- Административный доступ к `/ai-traders.html` серверно подтверждается Edge Function `admin-access`; разрешён только существующему аккаунту `raymondovich`.
-- Обычные пользователи после входа получают страницу `/access-denied.html`, а не интерфейс AI Traders.
+- Вход и восстановление доступа доступны через hash-маршруты `/#login` и `/#login/forgot-password`.
+- Рабочая область AI Traders доступна через `/#ai-traders`; административный доступ серверно подтверждается Edge Function `admin-access` и разрешён только существующему аккаунту `raymondovich`.
+- Bybit Market Data Downloader доступен администратору через `/#market-data-downloader`; обычные пользователи после входа получают отказ в доступе.
+- Старые `.html` адреса сохранены как совместимые перенаправления на hash-маршруты.
 - Python trading engine и исследовательские инструменты находятся в `services/trading-engine/`.
 - Первая целевая биржа — Bybit USDT Perpetual.
 - Telegram — отдельный бот и интеграция, не способ авторизации веб-приложения.
@@ -27,7 +28,7 @@
 
 ## Перенесённый функционал
 
-Из `raymondovich-cloud/Ai-Sistem-Treader` в этот репозиторий перенесены загрузчики исторических данных, проверки качества, адаптеры публичных рыночных API, baseline backtesting engine, тесты, GitHub Actions, браузерный загрузчик шести наборов данных и исходный Cloudflare Worker.
+Из `raymondovich-cloud/Ai-Sistem-Treader` в этот репозиторий перенесены загрузчики исторических данных, проверки качества, адаптеры публичных рыночных API, baseline backtesting engine, тесты, GitHub Actions, браузерный Bybit Market Data Downloader для шести наборов данных и исходный Cloudflare Worker.
 
 Исходный Python пакет пока сохранён в совместимом виде под `services/trading-engine/src/`. Это осознанный промежуточный шаг: не переписываем проверенный код одновременно с переносом. Модульную внутреннюю структуру `trading_engine/` будем вводить отдельно, с тестами и контролируемым изменением импортов.
 
@@ -55,4 +56,4 @@ python -m pytest -q
 
 ## Текущий статус
 
-Публичная заглушка и отдельная страница входа реализованы. AI Traders открыт только аккаунту `raymondovich`; доступ проверяется серверной Supabase Edge Function `admin-access` с обязательной JWT-проверкой. Остальные пользователи получают страницу отказа в доступе. Python trading engine перенесён, но HTTP API, paper trading и live execution ещё не реализованы. Cloudflare Worker не развёртывался.
+Публичная заглушка и hash-маршруты входа реализованы. AI Traders и Bybit Market Data Downloader открыты только аккаунту `raymondovich`; доступ проверяется серверной Supabase Edge Function `admin-access` с обязательной JWT-проверкой. Остальные пользователи получают отказ в доступе. Python trading engine перенесён, но HTTP API, paper trading и live execution ещё не реализованы. Cloudflare Worker не развёртывался.
