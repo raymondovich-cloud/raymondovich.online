@@ -1,36 +1,37 @@
 # Структура репозитория
 
-Структура рассчитана на текущий продукт AI Traders, но оставляет понятные точки расширения экосистемы. Не создавать заранее пустые модули для будущих продуктов.
+Структура отражает текущий продукт AI Traders и сохраняет точки расширения экосистемы. Новые разделы экосистемы заранее не создаём.
 
 ```
 raymondovich.online/
 ├── index.html
 ├── CNAME
-├── README.md
+├── .gitignore
+├── .github/workflows/
+│   ├── ci.yml
+│   ├── tests.yml
+│   ├── backtest-six-datasets.yml
+│   ├── market-data-audit.yml
+│   └── market-data-share-smoke.yml
 ├── AGENTS.md
+├── README.md
 ├── manifest.json
 ├── docs/
 │   ├── agent.md
 │   ├── agent-skill/
 │   ├── architecture/
-│   │   ├── overview.md
-│   │   ├── authentication.md
-│   │   └── repository-structure.md
-│   ├── trading/
-│   │   ├── strategy-development.md
-│   │   └── roadmap.md
-│   └── decisions/
-│       └── (architecture decision records, when needed)
+│   └── trading/
 ├── source/
 │   ├── app/
-│   │   ├── app.js
-│   │   ├── router.js
+│   │   ├── README.md
 │   │   └── access/
 │   ├── modules/
 │   │   └── ai-traders/
-│   │       ├── ai-traders.js
-│   │       ├── views/
-│   │       └── components/
+│   │       ├── README.md
+│   │       ├── components/
+│   │       └── views/
+│   │           ├── market-data/
+│   │           └── market-data-downloader/
 │   ├── domain/
 │   │   └── trading/
 │   │       ├── experiments/
@@ -43,59 +44,58 @@ raymondovich.online/
 │   │   ├── auth/
 │   │   └── api/
 │   └── design-sistem/
-│       ├── tokens/
-│       ├── base/
-│       └── components/
+│       └── base/
 ├── services/
-│   └── trading-engine/
-│       ├── pyproject.toml
-│       ├── src/
-│       │   └── trading_engine/
-│       │       ├── api/
-│       │       ├── application/
-│       │       ├── domain/
-│       │       ├── adapters/
-│       │       │   ├── exchanges/
-│       │       │   │   └── bybit/
-│       │       │   ├── persistence/
-│       │       │   └── identity/
-│       │       └── workers/
-│       └── tests/
-├── supabase/
-│   └── migrations/
-└── tests/
-    ├── frontend/
-    ├── contracts/
-    └── fixtures/
+│   ├── trading-engine/
+│   │   ├── .env.example
+│   │   ├── main.py
+│   │   ├── requirements.txt
+│   │   ├── src/
+│   │   │   ├── backtesting/
+│   │   │   ├── config/
+│   │   │   ├── exchange/
+│   │   │   └── market_data/
+│   │   └── tests/
+│   └── market-data-share/
+│       └── worker.js
+└── supabase/
+    └── migrations/ (создавать только после аудита и отдельного согласования)
 ```
 
 ## Ответственность каталогов
 
 - `source/app`: запуск приложения, маршрутизация и контроль состояния входа; не содержит торговых алгоритмов.
-- `source/modules/ai-traders`: интерфейс AI Traders и композиция UI.
-- `source/domain/trading`: frontend-safe типы/модели и клиентская логика представления домена. Авторитетные торговые расчёты выполняются backend, не дублируются в браузере.
+- `source/modules/ai-traders`: интерфейс AI Traders и композиция UI. Сейчас здесь размещён перенесённый браузерный инструмент загрузки рыночных данных.
+- `source/domain/trading`: frontend-safe модели и логика представления домена. Авторитетные торговые расчёты выполняются на backend.
 - `source/infrastructure/auth`: адаптер к существующему Supabase Auth.
-- `source/infrastructure/api`: HTTP-клиент backend API и обработка ошибок.
-- `source/design-sistem`: все CSS и визуальные токены; сохраняем принятое в экосистеме написание каталога.
-- `services/trading-engine`: Python API, вычислительное ядро, фоновые задачи и биржевые адаптеры.
-- `supabase/migrations`: только миграции, которые прошли аудит и отдельно согласованы; никаких автоматических изменений production schema.
-- `docs`: решения, контракты и инструкции.
+- `source/infrastructure/api`: HTTP-клиент торгового backend.
+- `source/design-sistem`: CSS и визуальные токены; сохраняем принятое в экосистеме написание каталога.
+- `services/trading-engine`: Python-движок получения/проверки данных и baseline backtesting.
+- `services/market-data-share`: исходный Cloudflare Worker для временного обмена публичными рыночными наборами.
+- `.github/workflows`: тестирование, аудит рыночных данных, пакетный backtest и smoke test сервиса обмена.
+- `docs`: архитектура, инструкции, исследовательские ограничения и стратегия разработки.
+
+## Промежуточное состояние миграции Python
+
+Исходный проект использовал пакет `src` с импортами `src.market_data`, `src.exchange` и `src.backtesting`. При переносе он сохранён внутри `services/trading-engine/src/`, а не переименован массово в `src/trading_engine/`. Это предотвращает ненужный риск регрессии в загрузчиках, CLI и тестах.
+
+Целевая внутренняя архитектура сервиса остаётся слоистой: API/application, domain, exchange adapters, persistence и workers. Разделение будет выполняться поэтапно после подтверждения полного набора тестов. До этого не создавать параллельные реализации тех же функций.
 
 ## Правила зависимостей
 
-- UI → application/API client; UI не вызывает Bybit API напрямую.
-- Application → domain ports; реализации внешних интеграций находятся в infrastructure/adapters.
-- Стратегия не импортирует SDK Bybit и не знает о HTTP.
-- Backtest и paper trading используют одинаковые интерфейсы стратегии и модели исполнения, но разные execution adapters.
+- UI → application/API client; UI не вызывает Bybit API напрямую для приватных операций.
+- Стратегия не импортирует SDK биржи и не зависит от HTTP.
+- Исторический backtest и paper trading должны использовать одинаковые интерфейсы стратегии и разные адаптеры исполнения.
 - Bybit market data и execution — отдельные адаптеры.
-- Telegram — отдельный адаптер/сервис, не часть auth-модуля.
-- Общие сущности не создаются заранее «на будущее»: каталог появляется вместе с первой реальной реализацией.
+- Telegram — отдельный интеграционный компонент, не часть auth-модуля.
+- Данные market history и отчёты генерируются локально/в CI и не коммитятся в Git.
+- Общие сущности не создаются заранее «на будущее».
 
 ## Файловые соглашения
 
-- lowercase и kebab-case для файлов и каталогов;
+- lowercase и kebab-case для новых файлов/каталогов; существующий Python-код сохраняет совместимые имена модулей;
 - Vanilla JS ES modules для клиента;
-- Python backend с изолированным окружением и зафиксированными зависимостями;
+- Python backend с отдельным окружением и зафиксированными диапазонами зависимостей;
 - CSS только в `source/design-sistem/`, без inline styles;
-- секреты и реальные API-ключи не коммитить;
+- секреты, реальные API-ключи и скачанные наборы данных не коммитить;
 - тесты стратегии должны быть детерминированными и воспроизводимыми.
