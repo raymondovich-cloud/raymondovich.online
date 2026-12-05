@@ -28,10 +28,10 @@ export function renderAiTraders(container, user, onSignOut) {
           </div>
           <h2>Разработка торговой системы</h2>
           <p>
-            На текущем этапе доступны только авторизованный вход и оболочка раздела.
-            Подключение торговых экспериментов и серверного API будет следующим этапом.
+            Исследование исторических рыночных данных, подготовка датасетов и последующая проверка торговых гипотез.
           </p>
           <div class="ai-traders-mode">RESEARCH · BACKTEST</div>
+          <a class="ai-traders-tool-link" href="/#market-data-downloader">Открыть Bybit Market Data Downloader <span aria-hidden="true">→</span></a>
         </article>
 
         <p class="ai-traders-safety-note">
