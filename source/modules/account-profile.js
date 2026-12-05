@@ -1,4 +1,4 @@
-/* Version: 1.0.1 */
+/* Version: 1.0.2 */
 /* Updated: 2026-12-05 */
 
 export function accountProfileMarkup() {
@@ -18,12 +18,13 @@ export function accountProfileMarkup() {
         <div class="account-profile__row"><span>Фамилия</span><strong data-profile-last-name>—</strong></div>
         <div class="account-profile__row"><span>Статус</span><strong class="account-profile__role">Администратор</strong></div>
         <div class="account-profile__row account-profile__row--email"><span>Электронная почта</span><strong data-profile-email>—</strong></div>
+        <button class="account-profile__signout" type="button" data-profile-signout>Выйти из аккаунта</button>
       </section>
     </div>
   `;
 }
 
-export function bindAccountProfile(container, user) {
+export function bindAccountProfile(container, user, onSignOut) {
   const metadata = user?.user_metadata || user?.raw_user_meta_data || {};
   let firstName = metadata.first_name || metadata.firstName || metadata.given_name || "";
   let lastName = metadata.last_name || metadata.lastName || metadata.family_name || "";
@@ -43,6 +44,16 @@ export function bindAccountProfile(container, user) {
   container._accountProfileAbortController = controller;
   const trigger = container.querySelector("[data-profile-trigger]");
   const panel = container.querySelector("[data-profile-panel]");
+  const signOut = container.querySelector("[data-profile-signout]");
+  signOut?.addEventListener("click", async () => {
+    if (!onSignOut || signOut.disabled) return;
+    signOut.disabled = true;
+    signOut.textContent = "Выходим…";
+    try { await onSignOut(); } catch {
+      signOut.disabled = false;
+      signOut.textContent = "Выйти из аккаунта";
+    }
+  });
   const close = () => {
     panel.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
