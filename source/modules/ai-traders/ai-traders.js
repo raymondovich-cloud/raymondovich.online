@@ -1,7 +1,8 @@
-/* Version: 1.0.1 */
+/* Version: 1.0.2 */
 /* Updated: 2026-12-05 */
 
 import { accountProfileMarkup, bindAccountProfile } from "../account-profile.js?v=1.0.1";
+import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.0.0";
 
 export function renderAiTraders(container, user, onSignOut) {
   container.innerHTML = `
@@ -38,6 +39,7 @@ export function renderAiTraders(container, user, onSignOut) {
           Реальная торговля и отправка ордеров отключены. Не добавляйте API-ключи биржи в браузер.
         </p>
       </section>
+      ${bottomNavigationMarkup()}
     </div>
   `;
 
