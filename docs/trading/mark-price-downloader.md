@@ -21,7 +21,7 @@ A dataset is complete only when received count equals expected count and missing
 
 ## Sharing
 
-The browser posts exactly two Mark Price datasets to the separate `/api/share/mark-price` Worker route. The existing `/api/share` six-dataset Last Price contract remains unchanged. Shared packages are intended to expire after 30 days. Worker source changes require a separate deployment to take effect; repository commits do not deploy the Worker automatically.
+The browser posts exactly two Mark Price datasets to the separate `/api/share/mark-price` route on the deployed `ai-sistem-treader-share` Worker. The existing `/api/share` six-dataset Last Price contract remains unchanged. Shared packages expire after 30 days. See [Market Data Share Worker operations](../../services/market-data-share/README.md) for production resources and deployment checks.
 
 ## Security and operations
 
