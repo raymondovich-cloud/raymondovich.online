@@ -42,6 +42,71 @@ export default {
       return json({ ok: true, service: "market-data-share", storage: "Cloudflare Workers KV" }, 200, origin);
     }
 
+
+    if (url.pathname === "/api/share/mark-price" && request.method === "POST") {
+      if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403, origin);
+      const contentLength = Number(request.headers.get("Content-Length") || 0);
+      if (contentLength > MAX_BYTES) return json({ error: "Payload exceeds 15 MiB limit" }, 413, origin);
+
+      let body;
+      try { body = await request.json(); }
+      catch { return json({ error: "Invalid JSON" }, 400, origin); }
+      const encoded = JSON.stringify(body);
+      const size = new TextEncoder().encode(encoded).byteLength;
+      if (size > MAX_BYTES) return json({ error: "Payload exceeds 15 MiB limit" }, 413, origin);
+      if (!body || body.price_type !== "MARK_PRICE" || !Array.isArray(body.datasets) || body.datasets.length !== 2) {
+        return json({ error: "Exactly two Mark Price datasets are required" }, 400, origin);
+      }
+
+      const expectedMark = new Set(["BTCUSDT:15m", "BTCUSDT:1h"]);
+      const seen = new Set();
+      const datasets = [];
+      for (const item of body.datasets) {
+        if (!item || item.symbol !== "BTCUSDT" || item.price_type !== "MARK_PRICE" || typeof item.interval !== "string") {
+          return json({ error: "Invalid Mark Price dataset descriptor" }, 400, origin);
+        }
+        const key = item.symbol + ":" + item.interval;
+        if (!expectedMark.has(key) || seen.has(key)) return json({ error: "Unexpected or duplicate Mark Price dataset: " + key }, 400, origin);
+        if (typeof item.csv !== "string" || item.csv.length === 0 || item.csv.length > 5 * 1024 * 1024) {
+          return json({ error: "Missing or oversized CSV for " + key }, 400, origin);
+        }
+        if (!item.manifest || item.manifest.price_type !== "MARK_PRICE" || typeof item.manifest.csv_sha256 !== "string" ||
+            !/^[a-f0-9]{64}$/i.test(item.manifest.csv_sha256)) {
+          return json({ error: "Invalid Mark Price manifest for " + key }, 400, origin);
+        }
+        if (item.quarantine_csv !== undefined && typeof item.quarantine_csv !== "string") {
+          return json({ error: "Invalid quarantine CSV for " + key }, 400, origin);
+        }
+        datasets.push({
+          symbol: item.symbol, interval: item.interval, price_type: "MARK_PRICE",
+          expected: Number(item.expected) || 0, received: Number(item.received) || 0,
+          missing: Number(item.missing) || 0, duplicates: Number(item.duplicates) || 0,
+          valid_count: Number(item.valid_count) || 0, invalid_count: Number(item.invalid_count) || 0,
+          page_count: Number(item.page_count) || 0, start: String(item.start || ""),
+          end: String(item.end || ""), csv: item.csv, manifest: item.manifest,
+          quarantine_csv: item.quarantine_csv || ""
+        });
+        seen.add(key);
+      }
+      if (seen.size !== expectedMark.size) return json({ error: "Mark Price dataset matrix is incomplete" }, 400, origin);
+
+      const id = crypto.randomUUID();
+      const record = {
+        schema_version: 2, price_type: "MARK_PRICE",
+        source: "Bybit V5 /v5/market/mark-price-kline",
+        created_at: new Date().toISOString(), expires_in_days: 30,
+        days: Number(body.days) || null, datasets
+      };
+      await env.SHARES.put("share:" + id, JSON.stringify(record), {
+        expirationTtl: TTL_SECONDS,
+        metadata: { created_at: record.created_at, datasets: 2, schema_version: 2, price_type: "MARK_PRICE" }
+      });
+      return json({
+        ok: true, id, url: new URL("/share/" + id, request.url).toString(),
+        expires_at: new Date(Date.now() + TTL_SECONDS * 1000).toISOString(), bytes: size
+      }, 201, origin);
+    }
+
     if (url.pathname === "/api/share" && request.method === "POST") {
       if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403, origin);
 
