@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Version: 1.0.0 | Updated: 2026-12-05 -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111318">
+  <title>Bybit Mark Price Downloader — Raymondovich</title>
+  <link rel="stylesheet" href="/source/design-sistem/mark-price-downloader.css?v=1.0.0">
+</head>
+<body>
+  <main class="mark-downloader">
+    <header class="mark-downloader__header">
+      <p class="eyebrow">RAYMONDOVICH / MARKET DATA</p>
+      <h1>Bybit Mark Price Downloader</h1>
+      <p>Исторические Mark Price OHLC для BTCUSDT USDT Perpetual напрямую из публичного Bybit V5 API. API-ключ не требуется.</p>
+    </header>
+    <section class="card">
+      <label for="days">Период истории</label>
+      <select id="days"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option></select>
+      <p class="note">Загружаются два набора: BTCUSDT · 15m и BTCUSDT · 1h. Все границы времени — UTC; диапазон полуоткрытый [start, end), только закрытые свечи.</p>
+      <button class="primary" id="start" type="button">Загрузить оба набора Mark Price</button>
+      <progress id="progress" max="100" value="0" aria-label="Прогресс загрузки"></progress>
+      <p class="status" id="status" role="status" aria-live="polite">Ожидание запуска.</p>
+    </section>
+    <section class="card" id="results" hidden>
+      <h2>Результаты загрузки</h2>
+      <div class="share-box" id="sharePanel" hidden>
+        <p class="note" id="shareStatus" role="status" aria-live="polite">Подготовка общей ссылки…</p>
+        <input id="shareUrl" type="url" readonly aria-label="Общая ссылка на оба набора">
+        <div class="actions">
+          <button type="button" id="copyShare">Копировать ссылку</button>
+          <button type="button" id="retryShare">Повторить отправку</button>
+        </div>
+        <p class="note">Общедоступная ссылка для всех, у кого она есть. Срок хранения — 30 дней после развёртывания обновлённого сервиса обмена.</p>
+      </div>
+      <div id="resultList"></div>
+    </section>
+    <section class="card">
+      <h2>Контроль качества и ограничения</h2>
+      <ul class="note">
+        <li>Проверяются полнота временной сетки, дубли, границы диапазона, выравнивание timestamp и корректность OHLC.</li>
+        <li>Пропуски не интерполируются. Невалидные строки сохраняются в отдельном quarantine CSV.</li>
+        <li>CSV содержит только timestamp и Mark Price OHLC. Объёмов у Mark Price Kline endpoint нет — они не добавляются.</li>
+        <li>Для каждого набора создаётся JSON Manifest с SHA-256 CSV, источником, диапазоном, временем выгрузки и отчётом качества.</li>
+        <li>Запросы выполняются из браузера напрямую к api.bybit.com. При CORS/403 инструмент сообщает об ошибке; прокси и обходы ограничений не используются.</li>
+      </ul>
+    </section>
+  </main>
+  <script type="module" src="/source/modules/mark-price-downloader/mark-price-downloader.js?v=1.0.0"></script>
+</body>
+</html>
