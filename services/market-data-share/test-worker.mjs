@@ -18,15 +18,16 @@ function createEnv() {
   };
 }
 
-function markDataset(interval) {
+async function markDataset(interval) {
+  const csv = "timestamp,timestamp_ms,symbol,interval,price_type,open,high,low,close,ohlc_valid,quality_status\\n";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv));
+  const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   return {
     symbol: "BTCUSDT", interval, price_type: "MARK_PRICE",
     expected: 1, received: 1, missing: 0, duplicates: 0,
     valid_count: 1, invalid_count: 0, page_count: 1,
     start: "2026-01-01T00:00:00Z", end: "2026-01-01T00:15:00Z",
-    csv: "timestamp,timestamp_ms,symbol,interval,price_type,open,high,low,close,ohlc_valid,quality_status\n",
-    manifest: { price_type: "MARK_PRICE", csv_sha256: "a".repeat(64) },
-    quarantine_csv: ""
+    csv, manifest: { price_type: "MARK_PRICE", csv_sha256: hash }, quarantine_csv: ""
   };
 }
 
@@ -72,7 +73,7 @@ test("Mark Price route rejects unapproved origins", async () => {
   const response = await worker.fetch(new Request("https://share.example/api/share/mark-price", {
     method: "POST",
     headers: { Origin: "https://attacker.example", "Content-Type": "application/json" },
-    body: JSON.stringify({ price_type: "MARK_PRICE", datasets: [markDataset("15m"), markDataset("1h")] })
+    body: JSON.stringify({ price_type: "MARK_PRICE", datasets: await Promise.all([markDataset("15m"), markDataset("1h")]) })
   }), createEnv());
   assert.equal(response.status, 403);
 });
