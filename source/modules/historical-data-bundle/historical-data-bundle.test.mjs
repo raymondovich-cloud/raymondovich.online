@@ -43,12 +43,12 @@ test("zipBundle creates a valid ZIP archive with all supplied files", () => {
   const end = source.indexOf("\nasync function request(", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
-  const context = { TextEncoder, Uint8Array, DataView, Date };
+  const context = { TextEncoder, TextDecoder, Uint8Array, DataView, Date };
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testZipBundle = zipBundle;", context);
   const files = [
-    { name: "one.csv", content: "a,b\\n1,2" },
-    { name: "one-manifest.json", content: "{\\"ok\\":true}" },
-    { name: "bundle-manifest.json", content: "{\\"files\\":2}" }
+    { name: "one.csv", content: "a,b\n1,2" },
+    { name: "one-manifest.json", content: '{"ok":true}' },
+    { name: "bundle-manifest.json", content: '{"files":2}' }
   ];
   const archive = context.testZipBundle(files);
   const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
