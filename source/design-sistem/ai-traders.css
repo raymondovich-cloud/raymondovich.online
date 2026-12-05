@@ -1,0 +1,154 @@
+/* Version: 1.0.0 */
+/* Updated: 2026-12-05 */
+
+.application-root {
+  min-height: 100vh;
+  color: #f5f5f5;
+  background: #101114;
+}
+
+.application-root[hidden] { display: none; }
+
+.ai-traders-shell { min-height: 100vh; }
+
+.ai-traders-header {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px clamp(18px, 5vw, 64px);
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  background: rgb(22 23 27 / 88%);
+}
+
+.ai-traders-brand {
+  color: #f28a36;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .22em;
+  text-decoration: none;
+}
+
+.ai-traders-account {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ai-traders-identity {
+  max-width: 240px;
+  overflow: hidden;
+  color: #a7a8ae;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-traders-signout {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 11px;
+  color: #f5f5f5;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ai-traders-content {
+  width: min(100% - 36px, 1040px);
+  margin: 0 auto;
+  padding: clamp(52px, 9vw, 100px) 0;
+}
+
+.ai-traders-eyebrow {
+  color: #f28a36;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .2em;
+}
+
+.ai-traders-content h1 {
+  margin: 16px 0 0;
+  font-size: clamp(42px, 8vw, 72px);
+  letter-spacing: -.065em;
+}
+
+.ai-traders-description {
+  max-width: 560px;
+  margin: 14px 0 42px;
+  color: #a7a8ae;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.ai-traders-card {
+  padding: clamp(24px, 5vw, 38px);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2%));
+}
+
+.ai-traders-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #a7a8ae;
+  font-size: 12px;
+}
+
+.ai-traders-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #56bd83;
+  box-shadow: 0 0 14px rgb(86 189 131 / 50%);
+}
+
+.ai-traders-card h2 {
+  margin: 26px 0 10px;
+  font-size: clamp(22px, 4vw, 30px);
+  letter-spacing: -.04em;
+}
+
+.ai-traders-card p {
+  max-width: 650px;
+  margin: 0;
+  color: #a7a8ae;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ai-traders-mode {
+  display: inline-flex;
+  margin-top: 28px;
+  padding: 9px 12px;
+  border: 1px solid rgb(242 138 54 / 28%);
+  border-radius: 9px;
+  color: #f2a66c;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.ai-traders-safety-note {
+  margin: 20px 2px 0;
+  color: #777981;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.app-loading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  color: #a7a8ae;
+  font-size: 14px;
+}
+
+@media (max-width: 560px) {
+  .ai-traders-header { align-items: flex-start; }
+  .ai-traders-account { gap: 8px; }
+  .ai-traders-identity { max-width: 130px; }
+}

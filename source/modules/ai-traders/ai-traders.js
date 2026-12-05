@@ -1,0 +1,46 @@
+/* Version: 1.0.0 */
+/* Updated: 2026-12-05 */
+
+export function renderAiTraders(container, user, onSignOut) {
+  const identity = user?.email || "Аккаунт Raymondovich";
+
+  container.innerHTML = `
+    <div class="ai-traders-shell">
+      <header class="ai-traders-header">
+        <a class="ai-traders-brand" href="/" aria-label="Raymondovich">RAYMONDOVICH</a>
+        <div class="ai-traders-account">
+          <span class="ai-traders-identity"></span>
+          <button class="ai-traders-signout" type="button" data-sign-out>Выйти</button>
+        </div>
+      </header>
+
+      <section class="ai-traders-content" aria-labelledby="ai-traders-title">
+        <div class="ai-traders-eyebrow">RAYMONDOVICH / TRADING</div>
+        <h1 id="ai-traders-title">AI Traders</h1>
+        <p class="ai-traders-description">
+          Исследование, разработка и проверка торговых стратегий.
+        </p>
+
+        <article class="ai-traders-card">
+          <div class="ai-traders-card-top">
+            <span class="ai-traders-status-dot" aria-hidden="true"></span>
+            <span>Рабочая область доступна</span>
+          </div>
+          <h2>Разработка торговой системы</h2>
+          <p>
+            На текущем этапе доступны только авторизованный вход и оболочка раздела.
+            Подключение торговых экспериментов и серверного API будет следующим этапом.
+          </p>
+          <div class="ai-traders-mode">RESEARCH · BACKTEST</div>
+        </article>
+
+        <p class="ai-traders-safety-note">
+          Реальная торговля и отправка ордеров отключены. Не добавляйте API-ключи биржи в браузер.
+        </p>
+      </section>
+    </div>
+  `;
+
+  container.querySelector(".ai-traders-identity").textContent = identity;
+  container.querySelector("[data-sign-out]").addEventListener("click", onSignOut);
+}
