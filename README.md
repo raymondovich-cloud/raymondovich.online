@@ -1,6 +1,6 @@
 # Raymondovich.online
 
-**Version:** 1.4.0  
+**Version:** 1.4.1  
 **Updated:** 2026-12-05
 
 Закрытая рабочая часть экосистемы Raymondovich. После авторизации администратора открывается каталог проектов. Сейчас в нём доступен **AI System Trader** с инструментами Bybit Market Data Downloader, Bybit Mark Price Downloader и Historical Data Bundle.
@@ -32,7 +32,7 @@
 
 ## Перенесённый функционал
 
-Из `raymondovich-cloud/Ai-Sistem-Treader` в этот репозиторий перенесены загрузчики исторических данных, проверки качества, адаптеры публичных рыночных API, baseline backtesting engine, тесты, GitHub Actions, браузерный Bybit Market Data Downloader для шести Last Price наборов, отдельный Mark Price Downloader для BTCUSDT 15m/1h и Historical Data Bundle из пяти наборов Last Price, Mark Price и Funding Rate с общим ZIP-экспортом и опциональной ссылкой через Cloudflare Worker.
+Из `raymondovich-cloud/Ai-Sistem-Treader` в этот репозиторий перенесены загрузчики исторических данных, проверки качества, адаптеры публичных рыночных API, baseline backtesting engine, тесты, GitHub Actions, браузерный Bybit Market Data Downloader для шести Last Price наборов, отдельный Mark Price Downloader для BTCUSDT 15m/1h и Historical Data Bundle из пяти наборов Last Price, Mark Price и Funding Rate с общим ZIP-экспортом. Доступные периоды: 7, 30, 90 и 365 дней; расширение до 24 месяцев — после подтверждения полноты 12-месячной базы.
 
 Исходный Python пакет пока сохранён в совместимом виде под `services/trading-engine/src/`. Это осознанный промежуточный шаг: не переписываем проверенный код одновременно с переносом. Модульную внутреннюю структуру `trading_engine/` будем вводить отдельно, с тестами и контролируемым изменением импортов.
 
