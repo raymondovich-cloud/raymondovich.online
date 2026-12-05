@@ -1,4 +1,4 @@
-/* Version: 1.1.0 */
+/* Version: 1.1.1 */
 /* Updated: 2026-12-05 */
 "use strict";
 const BASE="https://api.bybit.com/v5/market/";
@@ -30,6 +30,18 @@ function zipBundle(files){
  const centralSize=central.reduce((sum,item)=>sum+item.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);
  put32(ev,0,0x06054b50);put16(ev,4,0);put16(ev,6,0);put16(ev,8,files.length);put16(ev,10,files.length);put32(ev,12,centralSize);put32(ev,16,offset);put16(ev,20,0);
  const parts=[...local,...central,end],total=parts.reduce((sum,item)=>sum+item.length,0),archive=new Uint8Array(total);let cursor=0;for(const part of parts){archive.set(part,cursor);cursor+=part.length;}return archive;
+}
+
+function buildBundleFiles(items,bundleManifestText){
+ const files=[];
+ for(const item of items){
+  if(!item||typeof item.filename!=="string"||!item.filename.endsWith(".csv"))throw Error("У датасета отсутствует корректное имя CSV-файла");
+  if(typeof item.csv!=="string"||!item.manifest)throw Error("Датасет не содержит CSV или Manifest: "+item.filename);
+  files.push({name:item.filename,content:item.csv},{name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)});
+ }
+ if(items.length!==5)throw Error("Для Bundle требуются ровно пять датасетов");
+ files.push({name:"BTCUSDT_historical_bundle_manifest.json",content:bundleManifestText});
+ return files;
 }
 
 async function request(endpoint,params){
@@ -85,17 +97,13 @@ $("start").addEventListener("click",async()=>{const button=$("start"),days=Numbe
  const columns=frameName==="funding"?["timestamp","timestamp_ms","symbol","funding_rate","rate_valid"]:["timestamp","timestamp_ms","symbol","interval","price_type","open","high","low","close",...(type==="LAST_PRICE"?["base_volume","quote_volume"]:[]),...(frameName==="1h"?["aggregation_valid"]:[]),"ohlc_valid","quality_status"];
  const content="\uFEFF"+csv(columns,rows),manifest={schema_version:1,exchange:"Bybit",api_version:"V5",endpoint:frameName==="funding"?"/v5/market/funding/history":type==="MARK_PRICE"?"/v5/market/mark-price-kline":"/v5/market/kline",category:"linear",symbol:SYMBOL,price_type:type,interval:frameName==="funding"?null:frameName,range_semantics:"[start, end)",requested_start:utc(datasetStart),requested_end:utc(datasetEnd),retrieved_at:new Date().toISOString(),row_count:rows.length,quality:{expected:data.expected,received:rows.length,missing:data.missing,duplicates:data.duplicates,invalid:data.invalid,out_of_range:data.out_of_range,complete},...(frameName==="funding"?{observed_interval_hours:data.interval_hours}:{}),csv_sha256:await hash(content)};
  const item={key:SYMBOL+" "+type+" "+frameName,filename:SYMBOL+"_"+type.toLowerCase()+"_"+frameName+".csv",rows,csv:content,manifest,complete,expected:data.expected,duplicates:data.duplicates,out_of_range:data.out_of_range,invalid:data.invalid||0,missing:data.missing};
- items.push({symbol:SYMBOL,interval:frameName,price_type:type,expected:item.expected,received:rows.length,missing:item.missing,duplicates:item.duplicates,invalid_count:item.invalid,out_of_range:item.out_of_range,start:utc(datasetStart),end:utc(datasetEnd),csv:content,manifest});showResult(item);n++;$("progress").value=n/5*100;
+ items.push({filename:item.filename,symbol:SYMBOL,interval:frameName,price_type:type,expected:item.expected,received:rows.length,missing:item.missing,duplicates:item.duplicates,invalid_count:item.invalid,out_of_range:item.out_of_range,start:utc(datasetStart),end:utc(datasetEnd),csv:content,manifest});showResult(item);n++;$("progress").value=n/5*100;
  }
  const last=items.filter(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m")[0],mark=items.filter(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m")[0];
  const lts=last.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]),mts=mark.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]);const alignment=lts.length===mts.length&&lts.every((t,i)=>t===mts[i]);
  const bundleManifest={schema_version:1,symbol:SYMBOL,range:{start:utc(start),end:utc(end)},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest}))};
  const bundleManifestText=JSON.stringify(bundleManifest,null,2);
- const bundleFiles=items.flatMap(item=>[
-  {name:item.filename,content:item.csv},
-  {name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)}
- ]);
- bundleFiles.push({name:"BTCUSDT_historical_bundle_manifest.json",content:bundleManifestText});
+ const bundleFiles=buildBundleFiles(items,bundleManifestText);
  const archive=zipBundle(bundleFiles);
  const downloadBundle=document.createElement("button");downloadBundle.type="button";downloadBundle.className="primary";downloadBundle.textContent="Скачать весь Bundle одним ZIP-файлом";downloadBundle.addEventListener("click",()=>saveBinary("BTCUSDT_historical_bundle.zip",archive));$("resultList").prepend(downloadBundle);
  const bundleButton=document.createElement("button");bundleButton.type="button";bundleButton.textContent="Скачать общий Manifest пакета";bundleButton.addEventListener("click",()=>save("BTCUSDT_historical_bundle_manifest.json",bundleManifestText,"application/json"));$("resultList").prepend(bundleButton);

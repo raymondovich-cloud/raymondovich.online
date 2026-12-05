@@ -75,3 +75,24 @@ test("zipBundle creates a valid ZIP archive with all supplied files", () => {
   assert.equal(view.getUint16(endOffset + 10, true), files.length);
   assert.equal(decoded.length, files.length);
 });
+
+
+test("buildBundleFiles exports five CSVs, five manifests and the bundle manifest", () => {
+  const start = source.indexOf("function buildBundleFiles(");
+  const end = source.indexOf("\nasync function request(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const context = {};
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testBuildBundleFiles = buildBundleFiles;", context);
+  const datasets = Array.from({ length: 5 }, (_, index) => ({
+    filename: `BTCUSDT_dataset_${index}.csv`,
+    csv: `timestamp\n${index}`,
+    manifest: { row_count: 1 }
+  }));
+  const files = context.testBuildBundleFiles(datasets, '{"datasets":5}');
+  assert.equal(files.length, 11);
+  assert.equal(files[0].name, "BTCUSDT_dataset_0.csv");
+  assert.equal(files[1].name, "BTCUSDT_dataset_0-manifest.json");
+  assert.equal(files[10].name, "BTCUSDT_historical_bundle_manifest.json");
+  assert.throws(() => context.testBuildBundleFiles(datasets.map(({ filename, ...item }) => item), "{}"), /имя CSV-файла/);
+});
