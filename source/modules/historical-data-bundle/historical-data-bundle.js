@@ -1,4 +1,4 @@
-/* Version: 1.0.1 */
+/* Version: 1.1.0 */
 /* Updated: 2026-12-05 */
 "use strict";
 const BASE="https://api.bybit.com/v5/market/";
@@ -12,6 +12,26 @@ const esc=v=>{const s=String(v??"");return /[",\n\r]/.test(s)?'"'+s.replace(/"/g
 const csv=(cols,rows)=>[cols.join(","),...rows.map(r=>cols.map(c=>esc(r[c])).join(","))].join("\r\n");
 async function hash(value){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 function save(name,value,type="text/csv;charset=utf-8"){const u=URL.createObjectURL(new Blob(["\uFEFF",value],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
+function saveBinary(name,value,type="application/zip"){const u=URL.createObjectURL(new Blob([value],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
+function zipBundle(files){
+ const encoder=new TextEncoder(),local=[],central=[];let offset=0;
+ const crc32=bytes=>{let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
+ const stamp=new Date(),time=(stamp.getHours()<<11)|(stamp.getMinutes()<<5)|(stamp.getSeconds()>>1),date=((stamp.getFullYear()-1980)<<9)|((stamp.getMonth()+1)<<5)|stamp.getDate();
+ const put16=(view,pos,value)=>view.setUint16(pos,value,true),put32=(view,pos,value)=>view.setUint32(pos,value,true);
+ for(const file of files){
+  const name=encoder.encode(file.name),data=typeof file.content==="string"?encoder.encode(file.content):file.content,crc=crc32(data);
+  const localHeader=new Uint8Array(30+name.length),lv=new DataView(localHeader.buffer);
+  put32(lv,0,0x04034b50);put16(lv,4,20);put16(lv,6,0x0800);put16(lv,8,0);put16(lv,10,time);put16(lv,12,date);put32(lv,14,crc);put32(lv,18,data.length);put32(lv,22,data.length);put16(lv,26,name.length);put16(lv,28,0);localHeader.set(name,30);
+  local.push(localHeader,data);
+  const directory=new Uint8Array(46+name.length),dv=new DataView(directory.buffer);
+  put32(dv,0,0x02014b50);put16(dv,4,20);put16(dv,6,20);put16(dv,8,0x0800);put16(dv,10,0);put16(dv,12,time);put16(dv,14,date);put32(dv,16,crc);put32(dv,20,data.length);put32(dv,24,data.length);put16(dv,28,name.length);put16(dv,30,0);put16(dv,32,0);put16(dv,34,0);put16(dv,36,0);put32(dv,38,0);put32(dv,42,offset);directory.set(name,46);central.push(directory);
+  offset+=localHeader.length+data.length;
+ }
+ const centralSize=central.reduce((sum,item)=>sum+item.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);
+ put32(ev,0,0x06054b50);put16(ev,4,0);put16(ev,6,0);put16(ev,8,files.length);put16(ev,10,files.length);put32(ev,12,centralSize);put32(ev,16,offset);put16(ev,20,0);
+ const parts=[...local,...central,end],total=parts.reduce((sum,item)=>sum+item.length,0),archive=new Uint8Array(total);let cursor=0;for(const part of parts){archive.set(part,cursor);cursor+=part.length;}return archive;
+}
+
 async function request(endpoint,params){
  const url=BASE+endpoint+"?"+new URLSearchParams(params);
  for(let n=0;n<4;n++){let res;try{res=await fetch(url,{cache:"no-store"});}catch(e){throw Error("Сетевая/CORS ошибка при запросе "+endpoint+": "+e.message);}
@@ -70,7 +90,15 @@ $("start").addEventListener("click",async()=>{const button=$("start"),days=Numbe
  const last=items.filter(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m")[0],mark=items.filter(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m")[0];
  const lts=last.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]),mts=mark.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]);const alignment=lts.length===mts.length&&lts.every((t,i)=>t===mts[i]);
  const bundleManifest={schema_version:1,symbol:SYMBOL,range:{start:utc(start),end:utc(end)},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest}))};
- const bundleButton=document.createElement("button");bundleButton.type="button";bundleButton.textContent="Скачать общий Manifest пакета";bundleButton.addEventListener("click",()=>save("BTCUSDT_historical_bundle_manifest.json",JSON.stringify(bundleManifest,null,2),"application/json"));$("resultList").prepend(bundleButton);
+ const bundleManifestText=JSON.stringify(bundleManifest,null,2);
+ const bundleFiles=items.flatMap(item=>[
+  {name:item.filename,content:item.csv},
+  {name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)}
+ ]);
+ bundleFiles.push({name:"BTCUSDT_historical_bundle_manifest.json",content:bundleManifestText});
+ const archive=zipBundle(bundleFiles);
+ const downloadBundle=document.createElement("button");downloadBundle.type="button";downloadBundle.className="primary";downloadBundle.textContent="Скачать весь Bundle одним ZIP-файлом";downloadBundle.addEventListener("click",()=>saveBinary("BTCUSDT_historical_bundle.zip",archive));$("resultList").prepend(downloadBundle);
+ const bundleButton=document.createElement("button");bundleButton.type="button";bundleButton.textContent="Скачать общий Manifest пакета";bundleButton.addEventListener("click",()=>save("BTCUSDT_historical_bundle_manifest.json",bundleManifestText,"application/json"));$("resultList").prepend(bundleButton);
  sharePayload={schema_version:1,days,source:"Bybit V5 public linear market API",last_mark_timestamp_alignment:alignment,bundle_manifest:bundleManifest,datasets:items};
  $("results").hidden=false;$("status").textContent="Пять наборов загружены. Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+" Формируем общую ссылку…";await createShare();$("status").textContent="Загрузка завершена. Каждый CSV и Manifest доступны отдельно.";
  }catch(e){$("status").textContent="ОШИБКА: "+e.message+"\nНабор не считается полностью проверенным.";$("status").classList.add("bad");$("results").hidden=false;}finally{button.disabled=false;}
