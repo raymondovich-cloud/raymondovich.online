@@ -55,7 +55,7 @@ async function request(endpoint,params){
 }
 function parseDecimal(value){
  const text=String(value);
- const match=/^([+-]?)(\\d+)(?:\\.(\\d+))?$/.exec(text);
+ const match=/^([+-]?)(\d+)(?:\.(\d+))?$/.exec(text);
  if(!match)throw Error("Некорректное десятичное значение: "+text);
  const fraction=match[3]||"",digits=match[2]+fraction,sign=match[1]==="-"?"-":"";
  return {coefficient:BigInt(sign+digits),scale:fraction.length};
