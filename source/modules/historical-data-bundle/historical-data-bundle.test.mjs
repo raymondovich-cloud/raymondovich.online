@@ -37,3 +37,41 @@ test("funding uses the supplied dataset range for pagination and validation", as
   assert.equal(calls[0].endTime, "1799999");
   assert.equal(result.rows.length, 0);
 });
+
+test("zipBundle creates a valid ZIP archive with all supplied files", () => {
+  const start = source.indexOf("function zipBundle(");
+  const end = source.indexOf("\nasync function request(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const context = { TextEncoder, Uint8Array, DataView, Date };
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testZipBundle = zipBundle;", context);
+  const files = [
+    { name: "one.csv", content: "a,b\\n1,2" },
+    { name: "one-manifest.json", content: "{\\"ok\\":true}" },
+    { name: "bundle-manifest.json", content: "{\\"files\\":2}" }
+  ];
+  const archive = context.testZipBundle(files);
+  const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
+  assert.equal(view.getUint32(0, true), 0x04034b50);
+  let offset = 0;
+  const decoded = [];
+  for (const expected of files) {
+    assert.equal(view.getUint32(offset, true), 0x04034b50);
+    const nameLength = view.getUint16(offset + 26, true);
+    const extraLength = view.getUint16(offset + 28, true);
+    const size = view.getUint32(offset + 18, true);
+    const nameStart = offset + 30;
+    const name = new TextDecoder().decode(archive.slice(nameStart, nameStart + nameLength));
+    const dataStart = nameStart + nameLength + extraLength;
+    const content = new TextDecoder().decode(archive.slice(dataStart, dataStart + size));
+    decoded.push({ name, content });
+    offset = dataStart + size;
+    assert.equal(name, expected.name);
+    assert.equal(content, expected.content);
+  }
+  assert.equal(view.getUint32(offset, true), 0x02014b50);
+  const endOffset = archive.length - 22;
+  assert.equal(view.getUint32(endOffset, true), 0x06054b50);
+  assert.equal(view.getUint16(endOffset + 10, true), files.length);
+  assert.equal(decoded.length, files.length);
+});
