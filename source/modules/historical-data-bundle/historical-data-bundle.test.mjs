@@ -96,3 +96,45 @@ test("buildBundleFiles exports five CSVs, five manifests and the bundle manifest
   assert.equal(files[10].name, "BTCUSDT_historical_bundle_manifest.json");
   assert.throws(() => context.testBuildBundleFiles(datasets.map(({ filename, ...item }) => item), "{}"), /имя CSV-файла/);
 });
+
+
+test("real Bybit Last Price hour is not rejected because of binary floating-point volume summation", () => {
+  // Regression vector extracted from the user-provided BTCUSDT bundle (2026-11-29 13:00 UTC).
+  const start = source.indexOf("function parseDecimal(");
+  const end = source.indexOf("\nfunction showResult(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const context = {
+    Map,
+    SYMBOL: "BTCUSDT",
+    utc: (value) => new Date(value).toISOString()
+  };
+  vm.runInNewContext(
+    source.slice(start, end) +
+      "\nglobalThis.testAggregate15m = aggregate15m;\nglobalThis.testDecimalEqual = decimalEqual;",
+    context
+  );
+
+  const startTime = Date.parse("2026-11-29T13:00:00Z");
+  const candles = [
+    ["58930.6", "59029.4", "58824", "58866", "430.022", "25348350.8449"],
+    ["58866", "60019.4", "58850", "59773.9", "6038.777", "360036486.5665"],
+    ["59773.9", "60091.1", "59525.6", "59547.1", "2262.913", "135236615.0667"],
+    ["59547.1", "59689.8", "59360.3", "59651", "1471.855", "87615068.0812"]
+  ];
+  const rows = candles.map((values, index) => ({
+    timestamp_ms: startTime + index * 900000,
+    open: values[0], high: values[1], low: values[2], close: values[3],
+    base_volume: values[4], quote_volume: values[5], _valid: true
+  }));
+  const aggregated = context.testAggregate15m({ rows }, "LAST_PRICE")[0];
+
+  assert.equal(aggregated.aggregation_valid, "true");
+  assert.equal(aggregated.base_volume, "10203.567");
+  assert.equal(aggregated.quote_volume, "608236520.5593");
+  assert.equal(context.testDecimalEqual(aggregated.quote_volume, "608236520.5593"), true);
+
+  // The former Number-based summation produced 608236520.5593001 and failed the 1e-8 threshold.
+  const formerFloatSum = rows.reduce((sum, row) => sum + Number(row.quote_volume), 0);
+  assert.ok(Math.abs(formerFloatSum - Number("608236520.5593")) > 1e-8);
+});

@@ -1,4 +1,4 @@
-/* Version: 1.1.1 */
+/* Version: 1.1.2 */
 /* Updated: 2026-12-05 */
 "use strict";
 const BASE="https://api.bybit.com/v5/market/";
@@ -53,12 +53,34 @@ async function request(endpoint,params){
  if(!Array.isArray(data.result?.list))throw Error("Неожиданный формат Bybit ("+endpoint+")");return data.result.list;
  }throw Error("Превышено число повторных запросов к "+endpoint);
 }
+function parseDecimal(value){
+ const text=String(value);
+ const match=/^([+-]?)(\d+)(?:\.(\d+))?$/.exec(text);
+ if(!match)throw Error("Некорректное десятичное значение: "+text);
+ const fraction=match[3]||"",digits=match[2]+fraction,sign=match[1]==="-"?"-":"";
+ return {coefficient:BigInt(sign+digits),scale:fraction.length};
+}
+function decimalCompare(left,right){
+ const a=parseDecimal(left),b=parseDecimal(right),scale=Math.max(a.scale,b.scale),factorA=10n**BigInt(scale-a.scale),factorB=10n**BigInt(scale-b.scale);
+ const x=a.coefficient*factorA,y=b.coefficient*factorB;return x<y?-1:x>y?1:0;
+}
+function decimalSum(values){
+ if(!values.length)return "0";
+ const parsed=values.map(parseDecimal),scale=Math.max(...parsed.map(x=>x.scale)),factor=x=>10n**BigInt(scale-x.scale);
+ const total=parsed.reduce((sum,x)=>sum+x.coefficient*factor(x),0n),negative=total<0n,absolute=(negative?-total:total).toString().padStart(scale+1,"0");
+ if(scale===0)return (negative?"-":"")+absolute;
+ const integer=absolute.slice(0,-scale),fraction=absolute.slice(-scale).replace(/0+$/,"");
+ return (negative?"-":"")+integer+(fraction?"."+fraction:"");
+}
+function decimalEqual(left,right){return decimalCompare(left,right)===0;}
+function isDecimalString(value){try{parseDecimal(value);return true;}catch{return false;}}
+
 async function candles(type,frame,datasetStart,datasetEnd,onPage){
  const endpoint=type==="MARK_PRICE"?"mark-price-kline":"kline",map=new Map();let cursor=datasetEnd-1,previous=null,pages=0,dupes=0,out=0;
  while(cursor>=datasetStart){const list=await request(endpoint,{category:"linear",symbol:SYMBOL,interval:frame.api,start:String(datasetStart),end:String(cursor),limit:"1000"});pages++;onPage(pages);if(!list.length)break;let oldest=Infinity;
  for(const raw of list){const t=Number(raw?.[0]);if(Number.isSafeInteger(t))oldest=Math.min(oldest,t);if(!Number.isSafeInteger(t)||t<datasetStart||t>=datasetEnd){out++;continue;}if(map.has(t)){dupes++;continue;}
  const v=raw.slice(1,type==="MARK_PRICE"?5:7);if(v.length!==(type==="MARK_PRICE"?4:6))throw Error("Некорректная строка "+type);
- const nums=v.map(Number),[o,h,l,c]=nums;const ok=nums.every(Number.isFinite)&&[o,h,l,c].every(x=>x>0)&&h>=Math.max(o,c)&&l<=Math.min(o,c)&&h>=l&&(type==="MARK_PRICE"||(nums[4]>=0&&nums[5]>=0));
+ const [o,h,l,c]=v;const ok=v.every(isDecimalString)&&decimalCompare(o,"0")>0&&decimalCompare(h,o)>=0&&decimalCompare(h,c)>=0&&decimalCompare(l,o)<=0&&decimalCompare(l,c)<=0&&decimalCompare(h,l)>=0&&(type==="MARK_PRICE"||(decimalCompare(v[4],"0")>=0&&decimalCompare(v[5],"0")>=0));
  map.set(t,{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:frame.name,price_type:type,open:raw[1],high:raw[2],low:raw[3],close:raw[4],...(type==="LAST_PRICE"?{base_volume:raw[5],quote_volume:raw[6]}:{}),ohlc_valid:String(ok),quality_status:ok?"valid":"invalid",_valid:ok});
  }
  if(!Number.isFinite(oldest)||oldest<=datasetStart)break;if(previous!==null&&oldest>=previous)throw Error("Пагинация "+endpoint+" не движется назад");previous=oldest;cursor=oldest-1;if(cursor>=datasetStart)await sleep(220);
@@ -77,7 +99,11 @@ async function funding(datasetStart,datasetEnd,onPage){
 }
 function aggregate15m(data,type){
  const map=new Map();for(const r of data.rows){const key=Math.floor(r.timestamp_ms/3600000)*3600000;if(!map.has(key))map.set(key,[]);map.get(key).push(r);}
- return [...map.entries()].sort((a,b)=>a[0]-b[0]).map(([t,rs])=>{const sorted=rs.sort((a,b)=>a.timestamp_ms-b.timestamp_ms),complete=sorted.length===4&&sorted.every((r,i)=>r.timestamp_ms===t+i*900000);const first=sorted[0],last=sorted.at(-1);return {timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:"1h",price_type:type,open:first?.open??"",high:sorted.length?String(Math.max(...sorted.map(r=>Number(r.high)))):"",low:sorted.length?String(Math.min(...sorted.map(r=>Number(r.low)))):"",close:last?.close??"",...(type==="LAST_PRICE"?{base_volume:sorted.reduce((s,r)=>s+Number(r.base_volume),0),quote_volume:sorted.reduce((s,r)=>s+Number(r.quote_volume),0)}:{}),aggregation_valid:String(complete)};});
+ return [...map.entries()].sort((a,b)=>a[0]-b[0]).map(([t,rs])=>{
+  const sorted=rs.sort((a,b)=>a.timestamp_ms-b.timestamp_ms),complete=sorted.length===4&&sorted.every((r,i)=>r.timestamp_ms===t+i*900000&&r._valid!==false),first=sorted[0],last=sorted.at(-1);
+  const high=sorted.reduce((best,r)=>!best||decimalCompare(r.high,best)>0?r.high:best,""),low=sorted.reduce((best,r)=>!best||decimalCompare(r.low,best)<0?r.low:best,"");
+  return {timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:"1h",price_type:type,open:first?.open??"",high,low,close:last?.close??"",...(type==="LAST_PRICE"?{base_volume:decimalSum(sorted.map(r=>r.base_volume)),quote_volume:decimalSum(sorted.map(r=>r.quote_volume))}:{}),aggregation_valid:String(complete)};
+ });
 }
 function showResult(item){
  const node=document.createElement("article");node.className="result";const title=document.createElement("h3");title.textContent=item.key;node.append(title);
@@ -93,7 +119,7 @@ $("start").addEventListener("click",async()=>{const button=$("start"),days=Numbe
  const raw15={};let n=0;
  for(const [type,frameName] of specs){const datasetEnd=frameName==="1h"?Math.floor(Date.now()/3600000)*3600000:end,datasetStart=datasetEnd-days*DAY;$("status").textContent="Загрузка "+type+" "+frameName+"…";let data,rows,complete;
  if(frameName==="funding"){data=await funding(datasetStart,datasetEnd,p=>$("status").textContent="Funding · страница "+p);rows=data.rows;complete=data.duplicates===0&&data.out_of_range===0&&rows.length>0;}
- else{const frame=FRAMES.find(f=>f.name===frameName),sourceFrame=frameName==="1h"?FRAMES[0]:frame; if(frameName==="1h"){if(!raw15[type])throw Error("Отсутствует исходный 15m набор для проверки 1h");data=await candles(type,frame,datasetStart,datasetEnd,p=>$("status").textContent=type+" 1h · страница "+p);const aggregated=aggregate15m(raw15[type],type),byTime=new Map(aggregated.map(r=>[r.timestamp_ms,r]));let mismatches=0;for(const row of data.rows){const a=byTime.get(row.timestamp_ms);const mismatch=!a||a.aggregation_valid!=="true"||["open","high","low","close"].some(k=>Math.abs(Number(a[k])-Number(row[k]))>1e-8)||(type==="LAST_PRICE"&&["base_volume","quote_volume"].some(k=>Math.abs(Number(a[k])-Number(row[k]))>1e-8));row.aggregation_valid=String(!mismatch);if(mismatch){mismatches++;row.quality_status="invalid";}}data.aggregation_mismatches=mismatches;data.invalid+=mismatches;}else{data=await candles(type,sourceFrame,datasetStart,datasetEnd,p=>$("status").textContent=type+" 15m · страница "+p);raw15[type]=data;}rows=data.rows;complete=data.missing===0&&data.duplicates===0&&data.invalid===0&&data.out_of_range===0&&rows.length===data.expected;}
+ else{const frame=FRAMES.find(f=>f.name===frameName),sourceFrame=frameName==="1h"?FRAMES[0]:frame; if(frameName==="1h"){if(!raw15[type])throw Error("Отсутствует исходный 15m набор для проверки 1h");data=await candles(type,frame,datasetStart,datasetEnd,p=>$("status").textContent=type+" 1h · страница "+p);const aggregated=aggregate15m(raw15[type],type),byTime=new Map(aggregated.map(r=>[r.timestamp_ms,r]));let mismatches=0;for(const row of data.rows){const a=byTime.get(row.timestamp_ms);const mismatch=!a||a.aggregation_valid!=="true"||["open","high","low","close"].some(k=>!decimalEqual(a[k],row[k]))||(type==="LAST_PRICE"&&["base_volume","quote_volume"].some(k=>!decimalEqual(a[k],row[k])));row.aggregation_valid=String(!mismatch);if(mismatch){mismatches++;row.quality_status="invalid";}}data.aggregation_mismatches=mismatches;data.invalid+=mismatches;}else{data=await candles(type,sourceFrame,datasetStart,datasetEnd,p=>$("status").textContent=type+" 15m · страница "+p);raw15[type]=data;}rows=data.rows;complete=data.missing===0&&data.duplicates===0&&data.invalid===0&&data.out_of_range===0&&rows.length===data.expected;}
  const columns=frameName==="funding"?["timestamp","timestamp_ms","symbol","funding_rate","rate_valid"]:["timestamp","timestamp_ms","symbol","interval","price_type","open","high","low","close",...(type==="LAST_PRICE"?["base_volume","quote_volume"]:[]),...(frameName==="1h"?["aggregation_valid"]:[]),"ohlc_valid","quality_status"];
  const content="\uFEFF"+csv(columns,rows),manifest={schema_version:1,exchange:"Bybit",api_version:"V5",endpoint:frameName==="funding"?"/v5/market/funding/history":type==="MARK_PRICE"?"/v5/market/mark-price-kline":"/v5/market/kline",category:"linear",symbol:SYMBOL,price_type:type,interval:frameName==="funding"?null:frameName,range_semantics:"[start, end)",requested_start:utc(datasetStart),requested_end:utc(datasetEnd),retrieved_at:new Date().toISOString(),row_count:rows.length,quality:{expected:data.expected,received:rows.length,missing:data.missing,duplicates:data.duplicates,invalid:data.invalid,out_of_range:data.out_of_range,complete},...(frameName==="funding"?{observed_interval_hours:data.interval_hours}:{}),csv_sha256:await hash(content)};
  const item={key:SYMBOL+" "+type+" "+frameName,filename:SYMBOL+"_"+type.toLowerCase()+"_"+frameName+".csv",rows,csv:content,manifest,complete,expected:data.expected,duplicates:data.duplicates,out_of_range:data.out_of_range,invalid:data.invalid||0,missing:data.missing};
