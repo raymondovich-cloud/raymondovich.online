@@ -1,7 +1,8 @@
-/* Version: 1.0.1 */
+/* Version: 1.0.2 */
 /* Updated: 2026-12-05 */
 
 import { accountProfileMarkup, bindAccountProfile } from "../account-profile.js?v=1.0.1";
+import { bottomNavigationMarkup } from "../bottom-navigation.js?v=1.0.0";
 
 export function renderMarketDataDownloader(container, user, onSignOut) {
   container.innerHTML = `
@@ -22,6 +23,7 @@ export function renderMarketDataDownloader(container, user, onSignOut) {
         allow="clipboard-write"
         sandbox="allow-scripts allow-downloads allow-same-origin"
       ></iframe>
+      ${bottomNavigationMarkup("market-data-downloader")}
     </div>
   `;
   bindAccountProfile(container, user);
