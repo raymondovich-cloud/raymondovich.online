@@ -19,8 +19,8 @@ Do not create a replacement KV namespace during routine deployments. Existing sh
 
 - `GET /health` — service health.
 - `POST /api/share` — legacy Last Price package; exactly six datasets (BTCUSDT, ETHUSDT, SOLUSDT × 15m/1h). This contract must remain backward compatible.
-- `POST /api/share/mark-price` — Mark Price package; exactly BTCUSDT 15m and 1h. Each dataset must include a manifest whose `csv_sha256` matches the CSV bytes.
-- `GET /share/{uuid}` — retrieves either schema version 1 (Last Price) or schema version 2 (Mark Price).
+- `POST /api/share/history-bundle` — five BTCUSDT datasets (Last Price 15m/1h, Mark Price 15m/1h, Funding events), SHA-256 verified, schema version 3.\n- `POST /api/share/mark-price` — Mark Price package; exactly BTCUSDT 15m and 1h. Each dataset must include a manifest whose `csv_sha256` matches the CSV bytes.
+- `GET /share/{uuid}` — retrieves schema version 1 (Last Price), 2 (Mark Price), or 3 (Historical Data Bundle).
 
 ## Deployment
 

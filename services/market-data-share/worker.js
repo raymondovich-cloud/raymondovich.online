@@ -43,6 +43,39 @@ export default {
     }
 
 
+    if (url.pathname === "/api/share/history-bundle" && request.method === "POST") {
+      if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403, origin);
+      const contentLength = Number(request.headers.get("Content-Length") || 0);
+      if (contentLength > MAX_BYTES) return json({ error: "Payload exceeds 15 MiB limit" }, 413, origin);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400, origin); }
+      const encoded = JSON.stringify(body), size = new TextEncoder().encode(encoded).byteLength;
+      if (size > MAX_BYTES) return json({ error: "Payload exceeds 15 MiB limit" }, 413, origin);
+      if (!body || body.schema_version !== 1 || !Array.isArray(body.datasets) || body.datasets.length !== 5)
+        return json({ error: "Exactly five historical bundle datasets are required" }, 400, origin);
+      const expected = new Set(["BTCUSDT:LAST_PRICE:15m","BTCUSDT:LAST_PRICE:1h","BTCUSDT:MARK_PRICE:15m","BTCUSDT:MARK_PRICE:1h","BTCUSDT:FUNDING_RATE:funding"]);
+      const seen = new Set(), datasets = [];
+      for (const item of body.datasets) {
+        if (!item || item.symbol !== "BTCUSDT" || typeof item.interval !== "string" || !["LAST_PRICE","MARK_PRICE","FUNDING_RATE"].includes(item.price_type))
+          return json({ error: "Invalid historical bundle dataset descriptor" }, 400, origin);
+        const key = item.symbol + ":" + item.price_type + ":" + item.interval;
+        if (!expected.has(key) || seen.has(key)) return json({ error: "Unexpected or duplicate bundle dataset: " + key }, 400, origin);
+        if (typeof item.csv !== "string" || !item.csv.length || item.csv.length > 5 * 1024 * 1024)
+          return json({ error: "Missing or oversized CSV for " + key }, 413, origin);
+        if (!item.manifest || item.manifest.symbol !== "BTCUSDT" || item.manifest.price_type !== item.price_type || typeof item.manifest.csv_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(item.manifest.csv_sha256))
+          return json({ error: "Invalid manifest for " + key }, 400, origin);
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(item.csv));
+        const actual = [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2,"0")).join("");
+        if (actual !== item.manifest.csv_sha256.toLowerCase()) return json({ error: "CSV SHA-256 mismatch for " + key }, 400, origin);
+        datasets.push({symbol:"BTCUSDT",interval:item.interval,price_type:item.price_type,expected:item.expected??null,received:Number(item.received)||0,missing:item.missing??null,duplicates:Number(item.duplicates)||0,invalid_count:Number(item.invalid_count)||0,out_of_range:Number(item.out_of_range)||0,start:String(item.start||""),end:String(item.end||""),csv:item.csv,manifest:item.manifest});
+        seen.add(key);
+      }
+      if (seen.size !== expected.size) return json({ error: "Historical bundle matrix is incomplete" }, 400, origin);
+      const id = crypto.randomUUID(), record = {schema_version:3,bundle_type:"BYBIT_HISTORICAL_DATA",source:"Bybit V5 public linear market API",created_at:new Date().toISOString(),expires_in_days:30,days:Number(body.days)||null,last_mark_timestamp_alignment:body.last_mark_timestamp_alignment===true,bundle_manifest:body.bundle_manifest||null,datasets};
+      await env.SHARES.put("share:"+id,JSON.stringify(record),{expirationTtl:TTL_SECONDS,metadata:{created_at:record.created_at,datasets:5,schema_version:3,bundle_type:"BYBIT_HISTORICAL_DATA"}});
+      return json({ok:true,id,url:new URL("/share/"+id,request.url).toString(),expires_at:new Date(Date.now()+TTL_SECONDS*1000).toISOString(),bytes:size},201,origin);
+    }
+
     if (url.pathname === "/api/share/mark-price" && request.method === "POST") {
       if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403, origin);
       const contentLength = Number(request.headers.get("Content-Length") || 0);

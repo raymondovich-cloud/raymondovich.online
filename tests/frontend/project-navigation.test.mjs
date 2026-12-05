@@ -61,3 +61,13 @@ test("data tool frames are viewport-bounded instead of using oversized fixed hei
     assert.doesNotMatch(css, /height:\s*(1900|2200|2300|2500)px/);
   }
 });
+
+test("historical bundle is a protected project route and appears in bottom navigation", async () => {
+  const router = await read("../../source/app/router.js");
+  const nav = await read("../../source/modules/bottom-navigation.js");
+  const module = await read("../../source/modules/historical-data-bundle/index.js");
+  assert.match(router, /"historical-data-bundle"/);
+  assert.match(router, /renderHistoricalDataBundle\(root, user, onSignOut\)/);
+  assert.match(nav, /#historical-data-bundle/);
+  assert.match(module, /bottomNavigationMarkup\("historical-data-bundle"\)/);
+});

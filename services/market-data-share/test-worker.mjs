@@ -104,3 +104,30 @@ test("legacy six-dataset Last Price share route remains available", async () => 
   assert.equal(record.datasets.length, 6);
   assert.equal(record.schema_version, 1);
 });
+
+test("historical bundle route stores five validated datasets and returns the package", async () => {
+  const env = createEnv();
+  const specs = [["LAST_PRICE","15m"],["LAST_PRICE","1h"],["MARK_PRICE","15m"],["MARK_PRICE","1h"],["FUNDING_RATE","funding"]];
+  const datasets = await Promise.all(specs.map(async ([price_type, interval]) => {
+    const csv = "timestamp,timestamp_ms,symbol\\n";
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv));
+    const hash = [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2,"0")).join("");
+    return { symbol:"BTCUSDT", interval, price_type, received:0, csv, manifest:{symbol:"BTCUSDT",price_type,csv_sha256:hash} };
+  }));
+  const response = await worker.fetch(new Request("https://share.example/api/share/history-bundle", {
+    method:"POST", headers:{Origin:"https://raymondovich.online","Content-Type":"application/json"},
+    body:JSON.stringify({schema_version:1,days:7,datasets})
+  }),env);
+  assert.equal(response.status,201);
+  const created=await response.json();
+  const read=await worker.fetch(new Request(created.url),env);
+  const record=await read.json();
+  assert.equal(record.schema_version,3);
+  assert.equal(record.datasets.length,5);
+});
+test("historical bundle route rejects a mismatched CSV hash", async () => {
+  const specs = [["LAST_PRICE","15m"],["LAST_PRICE","1h"],["MARK_PRICE","15m"],["MARK_PRICE","1h"],["FUNDING_RATE","funding"]];
+  const datasets = specs.map(([price_type,interval])=>({symbol:"BTCUSDT",interval,price_type,csv:"bad",manifest:{symbol:"BTCUSDT",price_type,csv_sha256:"0".repeat(64)}}));
+  const response=await worker.fetch(new Request("https://share.example/api/share/history-bundle",{method:"POST",headers:{Origin:"https://raymondovich.online","Content-Type":"application/json"},body:JSON.stringify({schema_version:1,datasets})}),createEnv());
+  assert.equal(response.status,400);
+});
