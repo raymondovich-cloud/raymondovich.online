@@ -92,7 +92,7 @@ test("data tool stylesheets use refreshed cache keys matching their CSS versions
   const cases = [
     ["../../tools/market-data-downloader/index.html", "../../source/design-sistem/market-data-downloader.css", "market-data-downloader.css", "1.0.8"],
     ["../../tools/mark-price-downloader/index.html", "../../source/design-sistem/mark-price-downloader.css", "mark-price-downloader.css", "1.0.4"],
-    ["../../tools/historical-data-bundle/index.html", "../../source/design-sistem/historical-data-bundle.css", "historical-data-bundle.css", "1.0.3"]
+    ["../../tools/historical-data-bundle/index.html", "../../source/design-sistem/historical-data-bundle.css", "historical-data-bundle.css", "1.0.4"]
   ];
   for (const [htmlPath, cssPath, cssFile, version] of cases) {
     const html = await read(htmlPath);
