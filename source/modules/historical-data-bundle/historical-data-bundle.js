@@ -117,7 +117,7 @@ async function candles(type,frame,datasetStart,datasetEnd,onPage){
  while(cursor>=datasetStart){const list=await request(endpoint,{category:"linear",symbol:SYMBOL,interval:frame.api,start:String(datasetStart),end:String(cursor),limit:"1000"});pages++;onPage(pages);if(!list.length)break;let oldest=Infinity;
  for(const raw of list){const t=Number(raw?.[0]);if(Number.isSafeInteger(t))oldest=Math.min(oldest,t);if(!Number.isSafeInteger(t)||t<datasetStart||t>=datasetEnd){out++;continue;}if(map.has(t)){dupes++;continue;}
  const hasVolume=type==="LAST_PRICE",v=raw.slice(1,hasVolume?7:5);if(v.length!==(hasVolume?6:4))throw Error("Некорректная строка "+type);
- const [o,h,l,c]=v;const ok=v.every(isDecimalString)&&decimalCompare(o,"0")>0&&decimalCompare(h,o)>=0&&decimalCompare(h,c)>=0&&decimalCompare(l,o)<=0&&decimalCompare(l,c)<=0&&decimalCompare(h,l)>=0&&(!hasVolume||(decimalCompare(v[4],"0")>=0&&decimalCompare(v[5],"0")>=0));
+ const [o,h,l,c]=v;const premiumIndex=type==="PREMIUM_INDEX_PRICE";const ok=v.every(isDecimalString)&&(premiumIndex||decimalCompare(o,"0")>0)&&decimalCompare(h,o)>=0&&decimalCompare(h,c)>=0&&decimalCompare(l,o)<=0&&decimalCompare(l,c)<=0&&decimalCompare(h,l)>=0&&(!hasVolume||(decimalCompare(v[4],"0")>=0&&decimalCompare(v[5],"0")>=0));
  map.set(t,{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:frame.name,price_type:type,open:raw[1],high:raw[2],low:raw[3],close:raw[4],...(hasVolume?{base_volume:raw[5],quote_volume:raw[6]}:{}),ohlc_valid:String(ok),quality_status:ok?"valid":"invalid",_valid:ok});
  }
  if(!Number.isFinite(oldest)||oldest<=datasetStart)break;if(previous!==null&&oldest>=previous)throw Error("Пагинация "+endpoint+" не движется назад");previous=oldest;cursor=oldest-1;if(cursor>=datasetStart)await sleep(220);

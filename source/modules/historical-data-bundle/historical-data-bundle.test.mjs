@@ -309,3 +309,27 @@ test("Long/Short Account Ratio uses its own period contract and cursor paginatio
   assert.equal(result.missing, 0);
   assert.equal(result.invalid, 0);
 });
+
+
+test("Premium Index Price accepts negative OHLC values while preserving OHLC ordering", async () => {
+  const start = source.indexOf("async function candles(");
+  const end = source.indexOf("\nasync function funding(", start);
+  const calls = [];
+  const context = {
+    request: async (endpoint, params) => { calls.push({ endpoint, params }); return [["900000", "-0.001", "-0.0005", "-0.002", "-0.0015"]]; },
+    utc: value => new Date(value).toISOString(),
+    SYMBOL: "BTCUSDT",
+    sleep: async () => {},
+    isDecimalString: value => /^-?\d+(?:\.\d+)?$/.test(String(value)),
+    decimalCompare: (a, b) => {
+      const left = Number(a), right = Number(b);
+      return left < right ? -1 : left > right ? 1 : 0;
+    }
+  };
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testCandles = candles;", context);
+  const result = await context.testCandles("PREMIUM_INDEX_PRICE", { name: "15m", api: "15", ms: 900000 }, 900000, 1800000, () => {});
+  assert.equal(calls[0].endpoint, "premium-index-price-kline");
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0]._valid, true);
+  assert.equal(result.invalid, 0);
+});
