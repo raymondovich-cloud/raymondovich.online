@@ -84,7 +84,10 @@ test("buildBundleFiles exports five CSVs, five manifests, two snapshots and the 
   assert.notEqual(end, -1);
   const context = {};
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testBuildBundleFiles = buildBundleFiles;", context);
+  const requiredKeys = [["LAST_PRICE", "15m"], ["LAST_PRICE", "1h"], ["MARK_PRICE", "15m"], ["MARK_PRICE", "1h"], ["FUNDING_RATE", "funding"]];
   const datasets = Array.from({ length: 13 }, (_, index) => ({
+    price_type: requiredKeys[index]?.[0] ?? "INDEX_PRICE",
+    interval: requiredKeys[index]?.[1] ?? "15m",
     filename: `BTCUSDT_dataset_${index}.csv`,
     csv: `timestamp\n${index}`,
     manifest: { row_count: 1 }
