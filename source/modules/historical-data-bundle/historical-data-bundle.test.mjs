@@ -84,7 +84,7 @@ test("buildBundleFiles exports five CSVs, five manifests, two snapshots and the 
   assert.notEqual(end, -1);
   const context = {};
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testBuildBundleFiles = buildBundleFiles;", context);
-  const datasets = Array.from({ length: 5 }, (_, index) => ({
+  const datasets = Array.from({ length: 13 }, (_, index) => ({
     filename: `BTCUSDT_dataset_${index}.csv`,
     csv: `timestamp\n${index}`,
     manifest: { row_count: 1 }
@@ -94,12 +94,12 @@ test("buildBundleFiles exports five CSVs, five manifests, two snapshots and the 
     riskLimit: { content: '{"snapshot_type":"current_at_retrieval"}' }
   };
   const files = context.testBuildBundleFiles(datasets, snapshots, '{"datasets":5}');
-  assert.equal(files.length, 13);
+  assert.equal(files.length, 29);
   assert.equal(files[0].name, "BTCUSDT_dataset_0.csv");
   assert.equal(files[1].name, "BTCUSDT_dataset_0-manifest.json");
-  assert.equal(files[10].name, "instrument-metadata.json");
-  assert.equal(files[11].name, "risk-limit.json");
-  assert.equal(files[12].name, "BTCUSDT_historical_bundle_manifest.json");
+  assert.equal(files[26].name, "instrument-metadata.json");
+  assert.equal(files[27].name, "risk-limit.json");
+  assert.equal(files[28].name, "BTCUSDT_historical_bundle_manifest.json");
   assert.throws(() => context.testBuildBundleFiles(datasets, {}, "{}"), /оба текущих снимка/);
   assert.throws(() => context.testBuildBundleFiles(datasets.map(({ filename, ...item }) => item), "{}"), /имя CSV-файла/);
 });
@@ -225,4 +225,43 @@ test("date inputs are constrained to their responsive grid cells", async () => {
   assert.ok(css.includes("input[type=date]{display:block;width:100%;max-width:100%;min-width:0;"));
   assert.ok(css.includes("-webkit-appearance:none;appearance:none"));
   assert.ok(css.includes("@media(max-width:620px){") && css.includes(".date-range{grid-template-columns:minmax(0,1fr)}"));
+});
+
+
+test("Open Interest and Long/Short Ratio paginate independently and audit the expected 15m grid", async () => {
+  const start = source.indexOf("async function auxiliarySeries(");
+  const end = source.indexOf("\nfunction aggregate15m(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const calls = [];
+  const pages = [
+    { result: { list: [
+      { timestamp: "900000", openInterest: "10.0", singleOpenInterest: "5.0" },
+      { timestamp: "1800000", openInterest: "11.0", singleOpenInterest: "5.5" }
+    ], nextPageCursor: "page-2" } },
+    { result: { list: [
+      { timestamp: "2700000", openInterest: "12.0", singleOpenInterest: "6.0" },
+      { timestamp: "3600000", openInterest: "13.0", singleOpenInterest: "6.5" }
+    ], nextPageCursor: "" } }
+  ];
+  const context = {
+    AUXILIARY: [{ type: "OPEN_INTEREST", endpoint: "open-interest", periodKey: "intervalTime", limit: 200 }],
+    SYMBOL: "BTCUSDT",
+    requestPayload: async (endpoint, params) => { calls.push({ endpoint, params }); return pages.shift(); },
+    sleep: async () => {},
+    utc: value => new Date(value).toISOString(),
+    isDecimalString: value => /^\d+(?:\.\d+)?$/.test(String(value)),
+    decimalCompare: (a, b) => Number(a) < Number(b) ? -1 : Number(a) > Number(b) ? 1 : 0
+  };
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testAuxiliarySeries = auxiliarySeries;", context);
+  const result = await context.testAuxiliarySeries("OPEN_INTEREST", { name: "15m", ms: 900000 }, 900000, 4500000, () => {});
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].endpoint, "open-interest");
+  assert.equal(calls[0].params.intervalTime, "15min");
+  assert.equal(calls[1].params.cursor, "page-2");
+  assert.equal(result.pages, 2);
+  assert.equal(result.expected, 4);
+  assert.equal(result.missing, 0);
+  assert.equal(result.rows.length, 4);
+  assert.equal(result.invalid, 0);
 });

@@ -58,3 +58,32 @@ Bundle manifest хранит выбранный UTC-интервал, метри
 ## Встраивание в рабочую область
 
 Bundle открывается внутри той же SPA-оболочки, что и Market Data и Mark Price: общий заголовок, iframe на всю доступную ширину и высоту, нижняя навигация. CSS-правила `.historical-bundle-shell` и `.historical-bundle-frame` находятся в `historical-data-bundle.css`. Версия `?v=` для этого файла в корневом `index.html` должна совпадать с версией в заголовке CSS: иначе браузер может использовать закэшированный файл без правил растягивания iframe, и инструмент выглядит как маленькая рамка в углу. Регрессионный тест проверяет совпадение cache key и наличие правил полноразмерной оболочки.
+
+
+## Расширение Bundle: Index, Premium Index, Open Interest и Long/Short Ratio
+
+Версия Bundle 1.3.0 расширяет прежние пять исторических наборов до 13, не создавая нового инструмента и не меняя торговое ядро.
+
+### Исторические наборы
+
+- Last Price: 15m и 1h — `/v5/market/kline`;
+- Mark Price: 15m и 1h — `/v5/market/mark-price-kline`;
+- Index Price: 15m и 1h — `/v5/market/index-price-kline`;
+- Premium Index Price: 15m и 1h — `/v5/market/premium-index-price-kline`;
+- Funding Rate — `/v5/market/funding/history`, реальные события;
+- Open Interest: 15m и 1h — `/v5/market/open-interest`;
+- Long/Short Account Ratio: 15m и 1h — `/v5/market/account-ratio`.
+
+Open Interest и Account Ratio загружаются независимо для каждого интервала с использованием `startTime`, `endTime`, лимита страницы и `nextPageCursor`. Дубли, невалидные значения, записи вне диапазона и отсутствующие временные точки отражаются в индивидуальном manifest. Для Open Interest проверяются неотрицательные `openInterest` и `singleOpenInterest`; для Account Ratio — значения `buyRatio` и `sellRatio` в диапазоне [0,1]. Эти показатели не объединяются с OHLC-свечами и не используются как замена цене.
+
+Для Index и Premium Index используется тот же OHLC-контракт, что для Mark Price: проверка OHLC, временной сетки и независимой 1h серии против агрегации четырёх 15m свечей. Last/Mark timestamp alignment остаётся отдельной обязательной проверкой; дополнительно manifest содержит временное выравнивание Last с Index и Premium Index. Несовпадение не исправляется и не маскируется.
+
+### Архив
+
+ZIP теперь содержит 13 CSV, 13 индивидуальных JSON manifests, два текущих snapshot JSON и общий Bundle manifest — всего 29 файлов. Manifest Bundle schema version 3 сохраняет исходные сведения о пяти прежних наборах и добавляет новые наборы и проверки timestamp alignment. SHA-256 рассчитывается для каждого файла данных и индивидуального manifest; общий manifest не хэширует сам себя.
+
+### Ограничения интерпретации
+
+Open Interest и Long/Short Ratio — отдельные агрегированные рыночные наблюдения Bybit, а не данные конкретного аккаунта и не поток сделок/стакана. Значения не интерполируются. Проверка полноты использует ожидаемую сетку выбранного интервала; если доступная история начинается позже запрошенного диапазона, набор будет помечен неполным. Отсутствие исторических точек не доказывает нулевой Open Interest или нулевой перекос Long/Short.
+
+Официальные контракты: [Index Price Kline](https://bybit-exchange.github.io/docs/v5/market/index-price-kline), [Premium Index Kline](https://bybit-exchange.github.io/docs/v5/market/premium-index-price-kline), [Open Interest](https://bybit-exchange.github.io/docs/v5/market/open-interest), [Long Short Ratio](https://bybit-exchange.github.io/docs/v5/market/long-short-ratio). Документация Bybit указывает максимум 1 000 строк для Kline, 200 для Open Interest и 500 для Account Ratio; Open Interest и Account Ratio используют cursor pagination. История Long/Short Ratio начинается не ранее 2020-07-20 согласно документации Bybit. Фактическое покрытие всё равно проверяется на каждом выгруженном диапазоне.
