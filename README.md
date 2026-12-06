@@ -1,7 +1,7 @@
 # Raymondovich.online
 
-**Version:** 1.4.1  
-**Updated:** 2026-12-05
+**Version:** 1.4.2  
+**Updated:** 2026-12-06
 
 Закрытая рабочая часть экосистемы Raymondovich. После авторизации администратора открывается каталог проектов. Сейчас в нём доступен **AI System Trader** с инструментами Bybit Market Data Downloader, Bybit Mark Price Downloader и Historical Data Bundle.
 
@@ -61,3 +61,5 @@ python -m pytest -q
 ## Текущий статус
 
 Публичная заглушка и hash-маршруты входа реализованы. Каталог проектов, проект AI System Trader и его два инструмента доступны только после серверной Supabase Edge Function `admin-access` с обязательной JWT-проверкой. Остальные пользователи получают отказ в доступе. Нижняя навигация отображается только внутри AI System Trader. Кнопка управления ботом отключена и не вызывает никаких внешних действий. Обновлённый Cloudflare Worker `ai-sistem-treader-share` развёрнут; общая ссылка Mark Price использует `/api/share/mark-price`, а старый Last Price контракт сохранён. Локальная выгрузка и скачивание CSV/Manifest не зависят от Worker. HTTP API торгового движка, paper trading и live execution ещё не реализованы.
+
+**Последняя регрессия:** cache-busting ключи CSS в корневом SPA и iframe entry points должны совпадать с версиями соответствующих файлов. Это проверяется тестом `tests/frontend/project-navigation.test.mjs`.
