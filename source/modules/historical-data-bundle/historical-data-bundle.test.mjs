@@ -40,7 +40,7 @@ test("funding uses the supplied dataset range for pagination and validation", as
 
 test("zipBundle creates a valid ZIP archive with all supplied files", () => {
   const start = source.indexOf("function zipBundle(");
-  const end = source.indexOf("\nasync function request(", start);
+  const end = source.indexOf("\nasync function requestPayload(", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const context = { TextEncoder, TextDecoder, Uint8Array, DataView, Date };
@@ -79,7 +79,7 @@ test("zipBundle creates a valid ZIP archive with all supplied files", () => {
 
 test("buildBundleFiles exports five CSVs, five manifests and the bundle manifest", () => {
   const start = source.indexOf("function buildBundleFiles(");
-  const end = source.indexOf("\nasync function request(", start);
+  const end = source.indexOf("\nasync function requestPayload(", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const context = {};
@@ -89,11 +89,18 @@ test("buildBundleFiles exports five CSVs, five manifests and the bundle manifest
     csv: `timestamp\n${index}`,
     manifest: { row_count: 1 }
   }));
-  const files = context.testBuildBundleFiles(datasets, '{"datasets":5}');
-  assert.equal(files.length, 11);
+  const snapshots = {
+    instrumentMetadata: { content: '{"snapshot_type":"current_at_retrieval"}' },
+    riskLimit: { content: '{"snapshot_type":"current_at_retrieval"}' }
+  };
+  const files = context.testBuildBundleFiles(datasets, snapshots, '{"datasets":5}');
+  assert.equal(files.length, 13);
   assert.equal(files[0].name, "BTCUSDT_dataset_0.csv");
   assert.equal(files[1].name, "BTCUSDT_dataset_0-manifest.json");
-  assert.equal(files[10].name, "BTCUSDT_historical_bundle_manifest.json");
+  assert.equal(files[10].name, "instrument-metadata.json");
+  assert.equal(files[11].name, "risk-limit.json");
+  assert.equal(files[12].name, "BTCUSDT_historical_bundle_manifest.json");
+  assert.throws(() => context.testBuildBundleFiles(datasets, {}, "{}"), /оба текущих снимка/);
   assert.throws(() => context.testBuildBundleFiles(datasets.map(({ filename, ...item }) => item), "{}"), /имя CSV-файла/);
 });
 
@@ -149,23 +156,50 @@ test("Bundle has ZIP-only combined export and no share-link workflow", async () 
   assert.doesNotMatch(source, /Скачать общий Manifest пакета/);
 });
 
-test("period selector accepts supported presets including twelve months", () => {
-  const start = source.indexOf("function parsePeriodDays(");
-  const end = source.indexOf("\nasync function candles(", start);
+test("parseDateRange converts inclusive UTC calendar dates to one half-open range", () => {
+  const start = source.indexOf("function parseDateRange(");
+  const end = source.indexOf("\nconst utc=", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
-  const context = {};
-  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testParsePeriodDays = parsePeriodDays;", context);
-  for (const days of [7, 30, 90, 365]) assert.equal(context.testParsePeriodDays(String(days)), days);
-  assert.throws(() => context.testParsePeriodDays("366"), /от 1 до 365 дней/);
-  assert.throws(() => context.testParsePeriodDays("0"), /от 1 до 365 дней/);
-  assert.throws(() => context.testParsePeriodDays("1.5"), /от 1 до 365 дней/);
+  const context = { Date, DAY: 86400000 };
+  vm.runInNewContext(source.slice(start, end) + "\\nglobalThis.testParseDateRange = parseDateRange;", context);
+  const range = context.testParseDateRange("2025-01-01", "2025-01-02", Date.parse("2025-01-04T12:00:00Z"));
+  assert.equal(range.start, Date.parse("2025-01-01T00:00:00Z"));
+  assert.equal(range.end, Date.parse("2025-01-03T00:00:00Z"));
+  assert.throws(() => context.testParseDateRange("2025-02-30", "2025-03-01", Date.parse("2025-03-03T00:00:00Z")));
+  assert.throws(() => context.testParseDateRange("2025-01-03", "2025-01-02", Date.parse("2025-01-04T00:00:00Z")));
+  assert.throws(() => context.testParseDateRange("2025-01-01", "2025-01-04", Date.parse("2025-01-04T12:00:00Z")), /полностью завершённые/);
 });
 
-test("Bundle UI exposes the twelve-month period and keeps 24 months gated", async () => {
+test("Bundle UI exposes arbitrary UTC date inputs and snapshot caveat", async () => {
   const html = await readFile(new URL("../../../tools/historical-data-bundle/index.html", import.meta.url), "utf8");
-  assert.match(html, /value="365">365 дней \(12 месяцев\)/);
-  assert.match(html, /Расширение до 24 месяцев добавим только после проверки полноты 12-месячной базы/);
+  assert.match(html, /id="startDate" type="date"/);
+  assert.match(html, /id="endDate" type="date"/);
+  assert.match(html, /текущие снимки на момент получения, а не исторические значения/);
+  assert.doesNotMatch(html, /id="days"|value="365"/);
+});
+
+test("metadata snapshots are explicitly current and retain endpoint response pages", async () => {
+  const start = source.indexOf("async function currentSnapshot(");
+  const end = source.indexOf("\nasync function loadCurrentSnapshots(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const context = {
+    SYMBOL: "BTCUSDT",
+    hash: async value => "sha256:" + value.length,
+    requestPayload: async (_endpoint, params) => ({
+      retCode: 0,
+      result: { list: [{ symbol: "BTCUSDT" }], nextPageCursor: params.cursor ? "" : "next" }
+    })
+  };
+  vm.runInNewContext(source.slice(start, end) + "\\nglobalThis.testCurrentSnapshot = currentSnapshot;", context);
+  const snapshot = await context.testCurrentSnapshot("risk-limit", { category: "linear", symbol: "BTCUSDT" }, "Risk Limit");
+  const parsed = JSON.parse(snapshot.content);
+  assert.equal(parsed.snapshot_type, "current_at_retrieval");
+  assert.equal(parsed.historical_values_for_requested_range, false);
+  assert.equal(parsed.pages.length, 2);
+  assert.match(parsed.endpoint, /risk-limit/);
+  assert.match(snapshot.sha256, /^sha256:/);
 });
 
 test("Bundle shell stylesheet cache key matches the current CSS and fills the workspace", async () => {
