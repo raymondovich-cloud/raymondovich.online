@@ -11,7 +11,7 @@ function loadFunction(startMarker, endMarker, name, request) {
   assert.notEqual(start, -1, "function start marker exists");
   assert.notEqual(end, -1, "function end marker exists");
   const code = source.slice(start, end) + `\nglobalThis.testFunction = ${name};`;
-  const context = { request, utc: (value) => new Date(value).toISOString(), sleep: async () => {}, SYMBOL: "BTCUSDT", isDecimalString: (value) => /^\\d+(?:\\.\\d+)?$/.test(String(value)) };
+  const context = { request, utc: (value) => new Date(value).toISOString(), sleep: async () => {}, SYMBOL: "BTCUSDT", isDecimalString: (value) => /^\d+(?:\.\d+)?$/.test(String(value)) };
   vm.runInNewContext(code, context);
   return context.testFunction;
 }
