@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Version: 1.1.3 | Updated: 2026-12-05 -->
+<!-- Version: 1.2.0 | Updated: 2026-12-06 -->
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111318"><title>Bybit Historical Data Bundle — Raymondovich</title>
@@ -8,8 +8,11 @@
 <header class="history-bundle__header"><p class="eyebrow">RAYMONDOVICH / MARKET DATA</p><h1>Historical Data Bundle</h1>
 <p>Единый исторический пакет BTCUSDT USDT Perpetual: Last Price, Mark Price и Funding Rate из публичного Bybit V5 API.</p></header>
 <section class="card">
-<label for="days">Период истории</label><select id="days"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option><option value="365">365 дней (12 месяцев)</option></select>
-<p class="note">Пять наборов: Last Price 15m/1h, Mark Price 15m/1h и Funding Rate. Доступны периоды 7, 30, 90 и 365 дней. Выгрузка 12 месяцев выполняется одним запуском; данные загружаются постранично через Bybit API. Расширение до 24 месяцев добавим только после проверки полноты 12-месячной базы. После загрузки весь пакет можно скачать одним ZIP-файлом, а каждый из пяти наборов — отдельно. Запросы выполняются из браузера напрямую в Bybit, без API-ключа и прокси.</p>
+<div class="date-range">
+<label for="startDate">Дата начала (UTC)</label><input id="startDate" type="date" required>
+<label for="endDate">Дата окончания (UTC, включительно)</label><input id="endDate" type="date" required>
+</div>
+<p class="note">Выберите произвольный календарный диапазон UTC. Дата окончания включается целиком; внутри Bundle она записывается как исключающая верхняя граница следующего дня: [start, end). Выгружаются пять наборов: Last Price 15m/1h, Mark Price 15m/1h и Funding Rate. Также в ZIP автоматически добавляются Instrument Metadata и Risk Limit. Важно: это текущие снимки на момент получения, а не исторические значения за выбранный период. Полнота исторических данных определяется только фактическими ответами Bybit и проверками; пропуски не заполняются. Запросы выполняются из браузера напрямую в Bybit, без API-ключа и прокси.</p>
 <button class="primary" id="start" type="button">Загрузить полный пакет</button><progress id="progress" max="100" value="0" aria-label="Прогресс загрузки"></progress>
 <p class="status" id="status" role="status" aria-live="polite">Ожидание запуска.</p></section>
 <section class="card" id="results" hidden><h2>Результаты</h2>
@@ -21,5 +24,5 @@
 <li>Пропуски не заполняются. Наборы с ошибками остаются доступными для анализа, но не отмечаются как полные.</li>
 <li>При CORS, HTTP 403, лимитах или сетевой ошибке причина показывается явно. Обходы региональных ограничений не используются.</li>
 </ul></section></main>
-<script type="module" src="/source/modules/historical-data-bundle/historical-data-bundle.js?v=1.1.4"></script>
+<script type="module" src="/source/modules/historical-data-bundle/historical-data-bundle.js?v=1.2.0"></script>
 </body></html>
