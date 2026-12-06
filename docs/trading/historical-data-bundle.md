@@ -6,7 +6,7 @@ Protected administrator tool at `/#historical-data-bundle`, inside AI System Tra
 ## Data matrix
 Five required datasets: Last Price 15m and 1h from `/v5/market/kline`; Mark Price 15m and 1h from `/v5/market/mark-price-kline`; Funding Rate events from `/v5/market/funding/history`. Up to eight optional datasets are added when available: Index Price and Premium Index Price 15m/1h, Open Interest 15m/1h, and Long/Short Account Ratio 15m/1h. Requested candle range is UTC half-open `[start,end)`; candle end is floored to a closed 15m boundary. Funding events are retained at their actual settlement timestamps.
 
-The 1h API series is independently downloaded and checked against aggregation of four 15m candles. Last and Mark 15m timestamp arrays are compared. Missing bars, duplicate timestamps, invalid OHLC/volume, out-of-range rows, 1h aggregation mismatches, and Last/Mark timestamp mismatches are reported. Funding cadence is observed, not inferred from a fixed historical interval.
+The 1h API series for Last, Mark, Index and Premium Index is independently downloaded and checked against aggregation of four 15m candles. Last/Mark 15m timestamp arrays are compared; Last/Index and Last/Premium alignment is also recorded when optional data is available. Missing bars, duplicate timestamps, invalid OHLC/volume, out-of-range rows, 1h aggregation mismatches, and Last/Mark timestamp mismatches are reported. Funding cadence is observed, not inferred from a fixed historical interval.
 
 ## Output
 Each dataset has an individual CSV and JSON manifest with endpoint, API version, UTC range, retrieval time, quality metrics, and CSV SHA-256. After the five required datasets and both required current snapshots have loaded, the browser creates a ZIP archive with one CSV and one individual manifest per included dataset, two snapshot JSON files, and the bundle manifest. With all 13 datasets available the archive contains 29 files; if optional endpoints fail, the archive is smaller and those failures are listed in `optional_failures`. The user downloads the complete package as one ZIP file; each included dataset remains separately available as CSV and Manifest in the results list. Bundle link sharing is not part of the current UI.
@@ -28,7 +28,7 @@ The dynamic status text in Market Data, Mark Price, and Historical Data Bundle u
 
 ## Выбор произвольного диапазона
 
-Интерфейс принимает дату начала и дату окончания как календарные даты UTC. Дата окончания включительна для пользователя; в запросах и manifest она преобразуется в полуоткрытый интервал `[start,end)`, где `start` — 00:00:00 UTC выбранной даты начала, а `end` — 00:00:00 UTC следующего дня после выбранной даты окончания. Таким образом, все пять наборов получают одинаковые границы. Выгружаются только полностью завершённые календарные дни UTC: текущий день выбрать как дату окончания нельзя.
+Интерфейс принимает дату начала и дату окончания как календарные даты UTC. Дата окончания включительна для пользователя; в запросах и manifest она преобразуется в полуоткрытый интервал `[start,end)`, где `start` — 00:00:00 UTC выбранной даты начала, а `end` — 00:00:00 UTC следующего дня после выбранной даты окончания. Таким образом, все включённые наборы получают одинаковые границы. Выгружаются только полностью завершённые календарные дни UTC: текущий день выбрать как дату окончания нельзя.
 
 Период не ограничен пресетами 7/30/90/365 дней или жёстким лимитом в 365 дней. Это не гарантирует, что Bybit хранит весь запрошенный диапазон. Фактическое покрытие определяется ответами API, количеством ожидаемых свечей, пропусками, дублями и проверками качества. История Funding Rate возвращается как реальные события начисления; отсутствие события не интерпретируется как пропуск свечи. Данные не синтезируются и не дополняются. Для диапазонов до запуска BTCUSDT или за пределами доступной истории API ожидаемые свечи будут отсутствовать и набор не будет отмечен как полный.
 
@@ -45,14 +45,9 @@ The dynamic status text in Market Data, Mark Price, and Historical Data Bundle u
 
 ## Состав ZIP и контроль целостности
 
-ZIP содержит 13 файлов:
+ZIP содержит пять обязательных наборов и до восьми дополнительных: для каждого включённого набора создаются CSV и индивидуальный JSON manifest. Также включаются `instrument-metadata.json`, `risk-limit.json` и `BTCUSDT_historical_bundle_manifest.json`. При доступности всех 13 наборов ZIP содержит 29 файлов; при ошибках optional endpoints архив содержит только доступные наборы, а причины отказа фиксируются в `optional_failures`.
 
-- пять CSV: Last Price 15m/1h, Mark Price 15m/1h, Funding Rate;
-- пять индивидуальных JSON manifests для CSV;
-- `instrument-metadata.json` и `risk-limit.json`;
-- `BTCUSDT_historical_bundle_manifest.json`.
-
-Bundle manifest хранит выбранный UTC-интервал, метрики качества пяти наборов, Last/Mark timestamp alignment, тип и время каждого snapshot, endpoint и SHA-256 снимков. В массиве `files` также записаны SHA-256 каждого из 12 файлов данных и индивидуальных manifests; сам Bundle manifest не включает собственный хэш, чтобы избежать циклической зависимости. Каждый CSV по-прежнему можно скачать отдельно из списка результатов. Общий ZIP остаётся единым способом получить весь комплект вместе со снимками.
+Bundle manifest хранит выбранный UTC-интервал, метрики качества каждого включённого набора, Last/Mark timestamp alignment, дополнительное выравнивание Last с Index/Premium Index, сведения о текущих snapshots и SHA-256 всех CSV, индивидуальных manifests и snapshot JSON. Сам Bundle manifest не включает собственный хэш, чтобы избежать циклической зависимости. Каждый включённый CSV можно скачать отдельно из списка результатов. Общий ZIP остаётся единым способом получить весь доступный комплект вместе со снимками.
 
 
 ## Встраивание в рабочую область
@@ -62,7 +57,7 @@ Bundle открывается внутри той же SPA-оболочки, ч�
 
 ## Расширение Bundle: Index, Premium Index, Open Interest и Long/Short Ratio
 
-Версия Bundle 1.3.0 расширяет прежние пять исторических наборов до 13, не создавая нового инструмента и не меняя торговое ядро.
+Версия Bundle 1.3.0 сохраняет прежние пять обязательных исторических наборов и добавляет до восьми дополнительных (до 13 всего), не создавая нового инструмента и не меняя торговое ядро.
 
 ### Исторические наборы
 
@@ -92,6 +87,9 @@ Open Interest и Long/Short Ratio — отдельные агрегирован�
 ### Обязательные и дополнительные источники
 
 Пять исходных наборов Stage 9.0 остаются обязательными: Last 15m/1h, Mark 15m/1h и Funding. Index, Premium Index, Open Interest и Long/Short Ratio — дополнительные источники. Ошибка HTTP/CORS/формата у дополнительного endpoint фиксируется в `optional_failures` общего manifest и не должна прерывать сбор пяти обязательных наборов. Доступные дополнительные наборы включаются в ZIP; если endpoint ответил корректно, но вернул неполную историю, такой набор включается с `quality.complete: false`. Отсутствие источника не заполняется синтетическими данными. Для каждого включённого набора создаётся собственная CSV и manifest.
+
+
+Premium Index — знаковая величина и может быть отрицательной. Поэтому для Premium Index проверяется корректность десятичных значений и порядок OHLC, но не применяется условие `open > 0`, которое действует для Last/Mark/Index price. Отрицательные значения не должны автоматически маркироваться как invalid.
 
 
 Premium Index — знаковая величина и может быть отрицательной. Поэтому для Premium Index проверяется корректность десятичных значений и порядок OHLC, но не применяется условие `open > 0`, которое действует для Last/Mark/Index price. Отрицательные значения не должны автоматически маркироваться как invalid.
