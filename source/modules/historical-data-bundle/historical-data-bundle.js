@@ -47,7 +47,10 @@ function buildBundleFiles(items,snapshots,bundleManifestText){
   if(typeof item.csv!=="string"||!item.manifest)throw Error("Датасет не содержит CSV или Manifest: "+item.filename);
   files.push({name:item.filename,content:item.csv},{name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)});
  }
- if(items.length!==13)throw Error("Для расширенного Bundle требуются ровно 13 датасетов");
+ if(items.length<5||items.length>13)throw Error("Bundle должен содержать от пяти обязательных до 13 доступных датасетов");
+ const required=new Set(["LAST_PRICE:15m","LAST_PRICE:1h","MARK_PRICE:15m","MARK_PRICE:1h","FUNDING_RATE:funding"]);
+ const available=new Set(items.map(item=>item.price_type+":"+item.interval));
+ for(const key of required)if(!available.has(key))throw Error("В Bundle отсутствует обязательный набор "+key);
  if(!snapshots?.instrumentMetadata||!snapshots?.riskLimit)throw Error("Для Bundle обязательны оба текущих снимка: Instrument Metadata и Risk Limit");
  files.push({name:"instrument-metadata.json",content:snapshots.instrumentMetadata.content},{name:"risk-limit.json",content:snapshots.riskLimit.content},{name:"BTCUSDT_historical_bundle_manifest.json",content:bundleManifestText});
  return files;
@@ -175,17 +178,17 @@ function initializeDateInputs(){
 }
 initializeDateInputs();
 $("start").addEventListener("click",async()=>{const button=$("start");let range;try{range=parseDateRange($("startDate").value,$("endDate").value);}catch(e){$("status").textContent="ОШИБКА: "+e.message;$("status").classList.add("bad");$("results").hidden=false;return;}button.disabled=true;$("results").hidden=true;$("resultList").replaceChildren();$("progress").value=0;
- try{const {start,end}=range,items=[];const specs=[["LAST_PRICE","15m"],["LAST_PRICE","1h"],["MARK_PRICE","15m"],["MARK_PRICE","1h"],["INDEX_PRICE","15m"],["INDEX_PRICE","1h"],["PREMIUM_INDEX_PRICE","15m"],["PREMIUM_INDEX_PRICE","1h"],["FUNDING_RATE","funding"]];
+ try{const {start,end}=range,items=[],optionalFailures=[];const specs=[["LAST_PRICE","15m",false],["LAST_PRICE","1h",false],["MARK_PRICE","15m",false],["MARK_PRICE","1h",false],["FUNDING_RATE","funding",false],["INDEX_PRICE","15m",true],["INDEX_PRICE","1h",true],["PREMIUM_INDEX_PRICE","15m",true],["PREMIUM_INDEX_PRICE","1h",true]];
  const raw15={};let n=0;
- for(const [type,frameName] of specs){const datasetStart=start,datasetEnd=end;$("status").textContent="Загрузка "+type+" "+frameName+"…";let data,rows,complete;
+ for(const [type,frameName,optional] of specs){try{const datasetStart=start,datasetEnd=end;$("status").textContent="Загрузка "+type+" "+frameName+"…";let data,rows,complete;
  if(frameName==="funding"){data=await funding(datasetStart,datasetEnd,p=>$("status").textContent="Funding · страница "+p);rows=data.rows;complete=data.duplicates===0&&data.out_of_range===0&&rows.length>0;}
  else{const frame=FRAMES.find(f=>f.name===frameName),sourceFrame=frameName==="1h"?FRAMES[0]:frame; if(frameName==="1h"){if(!raw15[type])throw Error("Отсутствует исходный 15m набор для проверки 1h");data=await candles(type,frame,datasetStart,datasetEnd,p=>$("status").textContent=type+" 1h · страница "+p);const aggregated=aggregate15m(raw15[type],type),byTime=new Map(aggregated.map(r=>[r.timestamp_ms,r]));let mismatches=0;for(const row of data.rows){const a=byTime.get(row.timestamp_ms);const mismatch=!a||a.aggregation_valid!=="true"||["open","high","low","close"].some(k=>!decimalEqual(a[k],row[k]))||(type==="LAST_PRICE"&&["base_volume","quote_volume"].some(k=>!decimalEqual(a[k],row[k])));row.aggregation_valid=String(!mismatch);if(mismatch){mismatches++;row.quality_status="invalid";}}data.aggregation_mismatches=mismatches;data.invalid+=mismatches;}else{data=await candles(type,sourceFrame,datasetStart,datasetEnd,p=>$("status").textContent=type+" 15m · страница "+p);raw15[type]=data;}rows=data.rows;complete=data.missing===0&&data.duplicates===0&&data.invalid===0&&data.out_of_range===0&&rows.length===data.expected;}
  const columns=frameName==="funding"?["timestamp","timestamp_ms","symbol","funding_rate","rate_valid"]:["timestamp","timestamp_ms","symbol","interval","price_type","open","high","low","close",...(type==="LAST_PRICE"?["base_volume","quote_volume"]:[]),...(frameName==="1h"?["aggregation_valid"]:[]),"ohlc_valid","quality_status"];
  const content="\uFEFF"+csv(columns,rows),manifest={schema_version:1,exchange:"Bybit",api_version:"V5",endpoint:frameName==="funding"?"/v5/market/funding/history":type==="MARK_PRICE"?"/v5/market/mark-price-kline":type==="INDEX_PRICE"?"/v5/market/index-price-kline":type==="PREMIUM_INDEX_PRICE"?"/v5/market/premium-index-price-kline":"/v5/market/kline",category:"linear",symbol:SYMBOL,price_type:type,interval:frameName==="funding"?null:frameName,range_semantics:"[start, end)",requested_start:utc(datasetStart),requested_end:utc(datasetEnd),retrieved_at:new Date().toISOString(),row_count:rows.length,quality:{expected:data.expected,received:rows.length,missing:data.missing,duplicates:data.duplicates,invalid:data.invalid,out_of_range:data.out_of_range,complete},...(frameName==="funding"?{observed_interval_hours:data.interval_hours}:{}),csv_sha256:await hash(content)};
  const item={key:SYMBOL+" "+type+" "+frameName,filename:SYMBOL+"_"+type.toLowerCase()+"_"+frameName+".csv",rows,csv:content,manifest,complete,expected:data.expected,duplicates:data.duplicates,out_of_range:data.out_of_range,invalid:data.invalid||0,missing:data.missing};
  items.push({filename:item.filename,symbol:SYMBOL,interval:frameName,price_type:type,expected:item.expected,received:rows.length,missing:item.missing,duplicates:item.duplicates,invalid_count:item.invalid,out_of_range:item.out_of_range,start:utc(datasetStart),end:utc(datasetEnd),csv:content,manifest});showResult(item);n++;$("progress").value=n/13*100;
- }
- for(const cfg of AUXILIARY){for(const frame of FRAMES){
+ }catch(error){if(!optional)throw error;optionalFailures.push({source:type,interval:frameName,error:error.message});n++;$("progress").value=n/13*100;}}
+ for(const cfg of AUXILIARY){for(const frame of FRAMES){try{
   $("status").textContent="Загрузка "+cfg.label+" "+frame.name+"…";
   const data=await auxiliarySeries(cfg.type,frame,start,end,p=>$("status").textContent=cfg.label+" "+frame.name+" · страница "+p);
   const complete=data.missing===0&&data.duplicates===0&&data.invalid===0&&data.out_of_range===0&&data.rows.length===data.expected;
@@ -194,15 +197,15 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   const item={key:SYMBOL+" "+cfg.label+" "+frame.name,filename:SYMBOL+"_"+cfg.type.toLowerCase()+"_"+frame.name+".csv",rows:data.rows,csv:content,manifest,complete,expected:data.expected,duplicates:data.duplicates,out_of_range:data.out_of_range,invalid:data.invalid,missing:data.missing};
   items.push({filename:item.filename,symbol:SYMBOL,interval:frame.name,price_type:cfg.type,expected:item.expected,received:data.rows.length,missing:data.missing,duplicates:data.duplicates,invalid_count:data.invalid,out_of_range:data.out_of_range,start:utc(start),end:utc(end),csv:content,manifest});
   showResult(item);n++;$("progress").value=n/13*100;
- }}
+ }catch(error){optionalFailures.push({source:cfg.type,interval:frame.name,error:error.message});n++;$("progress").value=n/13*100;}}}
 
  const last=items.filter(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m")[0],mark=items.filter(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m")[0];
- const timestamps=item=>item.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]);const lts=timestamps(last),mts=timestamps(mark);const alignment=lts.length===mts.length&&lts.every((t,i)=>t===mts[i]);const timestampAlignment={last_mark:alignment};for(const type of ["INDEX_PRICE","PREMIUM_INDEX_PRICE"]){const candidate=items.find(x=>x.price_type===type&&x.interval==="15m");const ts=timestamps(candidate);timestampAlignment["last_"+type.toLowerCase()]=lts.length===ts.length&&lts.every((t,i)=>t===ts[i]);}
+ const timestamps=item=>item.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]);const lts=timestamps(last),mts=timestamps(mark);const alignment=lts.length===mts.length&&lts.every((t,i)=>t===mts[i]);const timestampAlignment={last_mark:alignment};for(const type of ["INDEX_PRICE","PREMIUM_INDEX_PRICE"]){const candidate=items.find(x=>x.price_type===type&&x.interval==="15m");const ts=candidate?timestamps(candidate):[];timestampAlignment["last_"+type.toLowerCase()]=candidate?lts.length===ts.length&&lts.every((t,i)=>t===ts[i]):null;}
  const snapshots=await loadCurrentSnapshots(message=>$("status").textContent=message);
  const payloadFiles=[];
  for(const item of items)payloadFiles.push({name:item.filename,content:item.csv},{name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)});
  payloadFiles.push({name:"instrument-metadata.json",content:snapshots.instrumentMetadata.content},{name:"risk-limit.json",content:snapshots.riskLimit.content});
- const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,timestamp_alignment:timestampAlignment,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
+ const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,timestamp_alignment:timestampAlignment,optional_failures:optionalFailures,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
   instrument_metadata:{filename:"instrument-metadata.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.instrumentMetadata.retrieved_at,endpoint:snapshots.instrumentMetadata.endpoint,sha256:snapshots.instrumentMetadata.sha256,historical_values_for_requested_range:false},
   risk_limit:{filename:"risk-limit.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.riskLimit.retrieved_at,endpoint:snapshots.riskLimit.endpoint,sha256:snapshots.riskLimit.sha256,historical_values_for_requested_range:false}
  },files:await Promise.all(payloadFiles.map(async file=>({filename:file.name,sha256:await hash(file.content)})))};
@@ -210,6 +213,6 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
  const bundleFiles=buildBundleFiles(items,snapshots,bundleManifestText);
  const archive=zipBundle(bundleFiles);
  const downloadBundle=document.createElement("button");downloadBundle.type="button";downloadBundle.className="primary";downloadBundle.textContent="Скачать весь Bundle одним ZIP-файлом";downloadBundle.addEventListener("click",()=>saveBinary("BTCUSDT_historical_bundle.zip",archive));$("resultList").prepend(downloadBundle);
- $("results").hidden=false;$("status").textContent="Тринадцать наборов загружены. Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+" Добавлены текущие снимки Instrument Metadata и Risk Limit (не исторические значения). ZIP и отдельные CSV/Manifest готовы.";
+ $("results").hidden=false;$("status").textContent="Загружено наборов: "+items.length+". Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+(optionalFailures.length?" Опциональные источники не загружены: "+optionalFailures.map(x=>x.source+" "+x.interval).join(", ")+".":"")+" Добавлены текущие снимки Instrument Metadata и Risk Limit (не исторические значения). ZIP и отдельные CSV/Manifest готовы.";
  }catch(e){$("status").textContent="ОШИБКА: "+e.message+"\nНабор не считается полностью проверенным.";$("status").classList.add("bad");$("results").hidden=false;}finally{button.disabled=false;}
 });
