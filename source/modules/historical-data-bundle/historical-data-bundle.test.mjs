@@ -333,3 +333,20 @@ test("Premium Index Price accepts negative OHLC values while preserving OHLC ord
   assert.equal(result.rows[0]._valid, true);
   assert.equal(result.invalid, 0);
 });
+
+
+test("funding rejects malformed rate values in its quality counters", async () => {
+  const calls = [];
+  const funding = loadFunction("async function funding(", "async function auxiliarySeries(", "funding",
+    async (_endpoint, params) => {
+      calls.push(params);
+      return calls.length === 1
+        ? [{ fundingRateTimestamp: "900000", fundingRate: "not-a-decimal" }, { fundingRateTimestamp: "1800000", fundingRate: "0.0001" }]
+        : [];
+    });
+  const result = await funding(900000, 2700000, () => {});
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.invalid, 1);
+  assert.equal(result.rows[0].rate_valid, "false");
+  assert.equal(result.rows[1].rate_valid, "true");
+});
