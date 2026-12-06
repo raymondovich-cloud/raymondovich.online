@@ -162,7 +162,7 @@ test("parseDateRange converts inclusive UTC calendar dates to one half-open rang
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const context = { Date, DAY: 86400000 };
-  vm.runInNewContext(source.slice(start, end) + "\\nglobalThis.testParseDateRange = parseDateRange;", context);
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testParseDateRange = parseDateRange;", context);
   const range = context.testParseDateRange("2025-01-01", "2025-01-02", Date.parse("2025-01-04T12:00:00Z"));
   assert.equal(range.start, Date.parse("2025-01-01T00:00:00Z"));
   assert.equal(range.end, Date.parse("2025-01-03T00:00:00Z"));
@@ -192,7 +192,7 @@ test("metadata snapshots are explicitly current and retain endpoint response pag
       result: { list: [{ symbol: "BTCUSDT" }], nextPageCursor: params.cursor ? "" : "next" }
     })
   };
-  vm.runInNewContext(source.slice(start, end) + "\\nglobalThis.testCurrentSnapshot = currentSnapshot;", context);
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testCurrentSnapshot = currentSnapshot;", context);
   const snapshot = await context.testCurrentSnapshot("risk-limit", { category: "linear", symbol: "BTCUSDT" }, "Risk Limit");
   const parsed = JSON.parse(snapshot.content);
   assert.equal(parsed.snapshot_type, "current_at_retrieval");
