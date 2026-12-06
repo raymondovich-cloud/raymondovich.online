@@ -266,3 +266,43 @@ test("Open Interest and Long/Short Ratio paginate independently and audit the ex
   assert.equal(result.rows.length, 4);
   assert.equal(result.invalid, 0);
 });
+
+
+test("Index and Premium Index use their dedicated public Kline endpoints", async () => {
+  const calls = [];
+  const candles = loadFunction("async function candles(", "async function funding(", "candles",
+    async (endpoint, params) => { calls.push({ endpoint, params }); return []; });
+  for (const [type, expected] of [["INDEX_PRICE", "index-price-kline"], ["PREMIUM_INDEX_PRICE", "premium-index-price-kline"]]) {
+    await candles(type, { name: "15m", api: "15", ms: 900000 }, 900000, 1800000, () => {});
+    assert.equal(calls.at(-1).endpoint, expected);
+  }
+});
+
+test("Long/Short Account Ratio uses its own period contract and cursor pagination", async () => {
+  const start = source.indexOf("async function auxiliarySeries(");
+  const end = source.indexOf("\nfunction aggregate15m(", start);
+  const calls = [];
+  const pages = [
+    { result: { list: [{ timestamp: "3600000", buyRatio: "0.51", sellRatio: "0.49" }], nextPageCursor: "ratio-next" } },
+    { result: { list: [{ timestamp: "7200000", buyRatio: "0.48", sellRatio: "0.52" }], nextPageCursor: "" } }
+  ];
+  const context = {
+    AUXILIARY: [{ type: "LONG_SHORT_RATIO", endpoint: "account-ratio", periodKey: "period", limit: 500 }],
+    SYMBOL: "BTCUSDT",
+    requestPayload: async (endpoint, params) => { calls.push({ endpoint, params }); return pages.shift(); },
+    sleep: async () => {},
+    utc: value => new Date(value).toISOString(),
+    isDecimalString: value => /^\d+(?:\.\d+)?$/.test(String(value)),
+    decimalCompare: (a, b) => Number(a) < Number(b) ? -1 : Number(a) > Number(b) ? 1 : 0
+  };
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testAuxiliarySeries = auxiliarySeries;", context);
+  const result = await context.testAuxiliarySeries("LONG_SHORT_RATIO", { name: "1h", ms: 3600000 }, 3600000, 10800000, () => {});
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].endpoint, "account-ratio");
+  assert.equal(calls[0].params.period, "1h");
+  assert.equal(calls[0].params.limit, "500");
+  assert.equal(calls[1].params.cursor, "ratio-next");
+  assert.equal(result.expected, 2);
+  assert.equal(result.missing, 0);
+  assert.equal(result.invalid, 0);
+});

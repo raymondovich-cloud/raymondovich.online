@@ -32,7 +32,7 @@
 
 ## Перенесённый функционал
 
-Из `raymondovich-cloud/Ai-Sistem-Treader` в этот репозиторий перенесены загрузчики исторических данных, проверки качества, адаптеры публичных рыночных API, baseline backtesting engine, тесты, GitHub Actions, браузерный Bybit Market Data Downloader для шести Last Price наборов, отдельный Mark Price Downloader для BTCUSDT 15m/1h и Historical Data Bundle из 13 наборов Last, Mark, Index, Premium Index, Funding, Open Interest и Long/Short Ratio с общим ZIP-экспортом. Доступные периоды: 7, 30, 90 и 365 дней; расширение до 24 месяцев — после подтверждения полноты 12-месячной базы.
+Из `raymondovich-cloud/Ai-Sistem-Treader` в этот репозиторий перенесены загрузчики исторических данных, проверки качества, адаптеры публичных рыночных API, baseline backtesting engine, тесты, GitHub Actions, браузерный Bybit Market Data Downloader для шести Last Price наборов, отдельный Mark Price Downloader для BTCUSDT 15m/1h и Historical Data Bundle до 13 наборов Last, Mark, Index, Premium Index, Funding, Open Interest и Long/Short Ratio с общим ZIP-экспортом. Доступные периоды: 7, 30, 90 и 365 дней; расширение до 24 месяцев — после подтверждения полноты 12-месячной базы.
 
 Исходный Python пакет пока сохранён в совместимом виде под `services/trading-engine/src/`. Это осознанный промежуточный шаг: не переписываем проверенный код одновременно с переносом. Модульную внутреннюю структуру `trading_engine/` будем вводить отдельно, с тестами и контролируемым изменением импортов.
 
