@@ -197,12 +197,12 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
  }}
 
  const last=items.filter(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m")[0],mark=items.filter(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m")[0];
- const lts=last.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]),mts=mark.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]);const alignment=lts.length===mts.length&&lts.every((t,i)=>t===mts[i]);
+ const timestamps=item=>item.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]);const lts=timestamps(last),mts=timestamps(mark);const alignment=lts.length===mts.length&&lts.every((t,i)=>t===mts[i]);const timestampAlignment={last_mark:alignment};for(const type of ["INDEX_PRICE","PREMIUM_INDEX_PRICE"]){const candidate=items.find(x=>x.price_type===type&&x.interval==="15m");const ts=timestamps(candidate);timestampAlignment["last_"+type.toLowerCase()]=lts.length===ts.length&&lts.every((t,i)=>t===ts[i]);}
  const snapshots=await loadCurrentSnapshots(message=>$("status").textContent=message);
  const payloadFiles=[];
  for(const item of items)payloadFiles.push({name:item.filename,content:item.csv},{name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)});
  payloadFiles.push({name:"instrument-metadata.json",content:snapshots.instrumentMetadata.content},{name:"risk-limit.json",content:snapshots.riskLimit.content});
- const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
+ const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,timestamp_alignment:timestampAlignment,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
   instrument_metadata:{filename:"instrument-metadata.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.instrumentMetadata.retrieved_at,endpoint:snapshots.instrumentMetadata.endpoint,sha256:snapshots.instrumentMetadata.sha256,historical_values_for_requested_range:false},
   risk_limit:{filename:"risk-limit.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.riskLimit.retrieved_at,endpoint:snapshots.riskLimit.endpoint,sha256:snapshots.riskLimit.sha256,historical_values_for_requested_range:false}
  },files:await Promise.all(payloadFiles.map(async file=>({filename:file.name,sha256:await hash(file.content)})))};
