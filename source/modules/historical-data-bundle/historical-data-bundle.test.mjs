@@ -77,7 +77,7 @@ test("zipBundle creates a valid ZIP archive with all supplied files", () => {
 });
 
 
-test("buildBundleFiles exports five CSVs, five manifests and the bundle manifest", () => {
+test("buildBundleFiles exports five CSVs, five manifests, two snapshots and the bundle manifest", () => {
   const start = source.indexOf("function buildBundleFiles(");
   const end = source.indexOf("\nasync function requestPayload(", start);
   assert.notEqual(start, -1);
