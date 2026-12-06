@@ -95,6 +95,7 @@ test("buildBundleFiles exports five CSVs, five manifests, two snapshots and the 
   };
   const files = context.testBuildBundleFiles(datasets, snapshots, '{"datasets":5}');
   assert.equal(files.length, 29);
+  assert.equal(context.testBuildBundleFiles(datasets.slice(0, 5), snapshots, "{}").length, 13);
   assert.equal(files[0].name, "BTCUSDT_dataset_0.csv");
   assert.equal(files[1].name, "BTCUSDT_dataset_0-manifest.json");
   assert.equal(files[26].name, "instrument-metadata.json");
