@@ -80,7 +80,7 @@ Open Interest и Account Ratio загружаются независимо дл�
 
 ### Архив
 
-ZIP теперь содержит 13 CSV, 13 индивидуальных JSON manifests, два текущих snapshot JSON и общий Bundle manifest — всего 29 файлов. Manifest Bundle schema version 3 сохраняет исходные сведения о пяти прежних наборах и добавляет новые наборы и проверки timestamp alignment. SHA-256 рассчитывается для каждого файла данных и индивидуального manifest; общий manifest не хэширует сам себя.
+ZIP содержит до 13 CSV и до 13 индивидуальных JSON manifests, два текущих snapshot JSON и общий Bundle manifest — 29 файлов, если доступны все источники. Ошибки дополнительных endpoints перечисляются в `optional_failures`; они не отменяют выгрузку пяти обязательных наборов. Manifest Bundle schema version 3 сохраняет сведения о каждом включённом наборе и проверках timestamp alignment. SHA-256 рассчитывается для CSV, индивидуальных manifests и обоих snapshots; общий manifest не хэширует сам себя.
 
 ### Ограничения интерпретации
 
