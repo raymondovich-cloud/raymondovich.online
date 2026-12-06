@@ -6,7 +6,7 @@ const SYMBOL="BTCUSDT", DAY=86400000;
 const FRAMES=[{name:"15m",api:"15",ms:900000},{name:"1h",api:"60",ms:3600000}];
 const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function parseDateRange(startValue,endValue,now=Date.now()){
- const valid=value=>typeof value==="string"&&/^\d{4}-\\d{2}-\\d{2}$/.test(value)&&new Date(value+"T00:00:00.000Z").toISOString().slice(0,10)===value;
+ const valid=value=>{if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const parsed=Date.parse(value+"T00:00:00.000Z");return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===value;};
  if(!valid(startValue)||!valid(endValue))throw Error("Укажите корректные даты начала и окончания.");
  const start=Date.parse(startValue+"T00:00:00.000Z"),end=Date.parse(endValue+"T00:00:00.000Z")+DAY;
  if(start>=end)throw Error("Дата начала должна быть раньше даты окончания.");
