@@ -89,15 +89,17 @@ test("live status lines use the same muted gray in all three data tools", async 
 
 
 test("data tool stylesheets use refreshed cache keys matching their CSS versions", async () => {
+  const rootHtml = await read("../../index.html");
   const cases = [
     ["../../tools/market-data-downloader/index.html", "../../source/design-sistem/market-data-downloader.css", "market-data-downloader.css", "1.0.8"],
     ["../../tools/mark-price-downloader/index.html", "../../source/design-sistem/mark-price-downloader.css", "mark-price-downloader.css", "1.0.4"],
-    ["../../tools/historical-data-bundle/index.html", "../../source/design-sistem/historical-data-bundle.css", "historical-data-bundle.css", "1.0.4"]
+    ["../../tools/historical-data-bundle/index.html", "../../source/design-sistem/historical-data-bundle.css", "historical-data-bundle.css", "1.0.5"]
   ];
   for (const [htmlPath, cssPath, cssFile, version] of cases) {
     const html = await read(htmlPath);
     const css = await read(cssPath);
     assert.ok(html.includes(cssFile + "?v=" + version));
+    assert.ok(rootHtml.includes(cssFile + "?v=" + version));
     assert.ok(css.includes("Version: " + version));
     assert.match(css, /\.status[^}]*color:\s*#aeb4bf/s);
   }
