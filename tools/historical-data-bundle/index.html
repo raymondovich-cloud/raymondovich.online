@@ -1,16 +1,16 @@
 <!doctype html>
-<!-- Version: 1.2.0 | Updated: 2026-12-06 -->
+<!-- Version: 1.2.1 | Updated: 2026-12-06 -->
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111318"><title>Bybit Historical Data Bundle — Raymondovich</title>
-<link rel="stylesheet" href="/source/design-sistem/historical-data-bundle.css?v=1.0.3">
+<link rel="stylesheet" href="/source/design-sistem/historical-data-bundle.css?v=1.0.4">
 </head><body><main class="history-bundle">
 <header class="history-bundle__header"><p class="eyebrow">RAYMONDOVICH / MARKET DATA</p><h1>Historical Data Bundle</h1>
 <p>Единый исторический пакет BTCUSDT USDT Perpetual: Last Price, Mark Price и Funding Rate из публичного Bybit V5 API.</p></header>
 <section class="card">
 <div class="date-range">
-<label for="startDate">Дата начала (UTC)</label><input id="startDate" type="date" required>
-<label for="endDate">Дата окончания (UTC, включительно)</label><input id="endDate" type="date" required>
+<div class="date-field"><label for="startDate">Дата начала (UTC)</label><input id="startDate" type="date" required></div>
+<div class="date-field"><label for="endDate">Дата окончания (UTC, включительно)</label><input id="endDate" type="date" required></div>
 </div>
 <p class="note">Выберите произвольный календарный диапазон UTC. Дата окончания включается целиком; внутри Bundle она записывается как исключающая верхняя граница следующего дня: [start, end). Выгружаются пять наборов: Last Price 15m/1h, Mark Price 15m/1h и Funding Rate. Также в ZIP автоматически добавляются Instrument Metadata и Risk Limit. Важно: это текущие снимки на момент получения, а не исторические значения за выбранный период. Полнота исторических данных определяется только фактическими ответами Bybit и проверками; пропуски не заполняются. Запросы выполняются из браузера напрямую в Bybit, без API-ключа и прокси.</p>
 <button class="primary" id="start" type="button">Загрузить полный пакет</button><progress id="progress" max="100" value="0" aria-label="Прогресс загрузки"></progress>

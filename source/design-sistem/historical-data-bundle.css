@@ -1,11 +1,11 @@
-/* Version: 1.0.3 */
+/* Version: 1.0.4 */
 /* Updated: 2026-12-06 */
 html,body{min-height:100%;margin:0;color:#f4f5f7;background:#111318}
 .history-bundle{width:min(100% - 32px,820px);margin:0 auto;padding:24px 0 48px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .history-bundle__header{margin:12px 0 24px}.history-bundle .eyebrow{color:#f2a66c;font-size:10px;font-weight:800;letter-spacing:.16em}
 .history-bundle h1{margin:0 0 9px;font-size:clamp(25px,6vw,34px);line-height:1.15}.history-bundle h2{margin:0 0 12px;font-size:20px}
-.history-bundle p{color:#aeb4bf;line-height:1.5}.history-bundle .card{margin:14px 0;padding:18px;border:1px solid #303642;border-radius:16px;background:#1b1f27}
-.history-bundle label{display:block;margin-bottom:8px;font-weight:650}.history-bundle .date-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.history-bundle input[type=date]{width:100%;min-width:0;min-height:44px;box-sizing:border-box;padding:10px;border:1px solid #414957;border-radius:11px;color:#fff;background:#252b35;font:inherit;color-scheme:dark}.history-bundle select,.history-bundle button{width:100%;min-height:44px;padding:12px;border:1px solid #414957;border-radius:11px;color:#fff;background:#252b35;font:inherit}
+.history-bundle p{color:#aeb4bf;line-height:1.5}.history-bundle .card{box-sizing:border-box;margin:14px 0;padding:18px;border:1px solid #303642;border-radius:16px;background:#1b1f27}
+.history-bundle label{display:block;margin-bottom:8px;font-weight:650}.history-bundle .date-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.history-bundle .date-field{min-width:0}.history-bundle input[type=date]{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;padding:10px;border:1px solid #414957;border-radius:11px;color:#fff;background:#252b35;font:inherit;color-scheme:dark}.history-bundle select,.history-bundle button{width:100%;min-height:44px;padding:12px;border:1px solid #414957;border-radius:11px;color:#fff;background:#252b35;font:inherit}
 .history-bundle button{cursor:pointer}.history-bundle button:disabled{opacity:.5;cursor:not-allowed}.history-bundle button.primary{margin-top:16px;border-color:#f28b35;color:#171717;background:#f28b35;font-weight:750}
 .history-bundle .note{font-size:13px}.history-bundle .status{overflow-wrap:anywhere;font-size:14px;line-height:1.5;white-space:pre-wrap;color:#aeb4bf}
 .history-bundle progress{display:block;width:100%;height:8px;margin:12px 0;accent-color:#f28b35}
@@ -16,4 +16,4 @@ html,body{min-height:100%;margin:0;color:#f4f5f7;background:#111318}
 .history-bundle .preview{overflow:auto;padding:10px;border-radius:9px;color:#cbd0d9;background:#111720;font-size:11px}
 .historical-bundle-shell{display:flex;height:100dvh;min-height:0;flex-direction:column;overflow:hidden;box-sizing:border-box;padding-bottom:calc(76px + env(safe-area-inset-bottom));background:#101114}
 .historical-bundle-frame{display:block;width:100%;height:auto;min-height:0;flex:1 1 auto;border:0;background:#111318}
-@media(max-width:620px){.history-bundle{width:min(100% - 24px,820px)}.history-bundle .card{padding:15px}.history-bundle .actions{grid-template-columns:1fr}.history-bundle .date-range{grid-template-columns:1fr}}
+@media(max-width:620px){.history-bundle{width:min(100% - 24px,820px)}.history-bundle .card{padding:15px}.history-bundle .actions{grid-template-columns:1fr}.history-bundle .date-range{grid-template-columns:minmax(0,1fr)}}
