@@ -14,6 +14,10 @@ Each dataset has an individual CSV and JSON manifest with endpoint, API version,
 ## Network behavior
 Bybit requests are direct browser GETs. CORS, HTTP 403, rate-limit, malformed responses, and network failures are surfaced. No proxy is used to bypass regional restrictions. The GitHub Actions historical loader remains a separate validation path. For Stage 9.0, the browser Bundle is the acquisition path for the five required market-data datasets and the two explicitly current metadata snapshots; completeness and authenticity must still be audited from the downloaded archive and its manifests.
 
+## iOS date-field sizing
+
+The date-range controls use a single-column grid on narrow screens. Each field is width-constrained, and native date-input appearance is normalized with `appearance: none` plus a 16px font size to prevent iOS Safari intrinsic control sizing from extending beyond the card. The stylesheet cache key in both the root SPA and iframe entry point must match the CSS version.
+
 ## Shared status-line styling
 The dynamic status text in Market Data, Mark Price, and Historical Data Bundle uses the same muted gray `#aeb4bf` in its normal state. When a status message changes to an error, the existing `.bad` state may override that color to communicate the error. Each HTML tool entry point pins its stylesheet with a `?v=` cache key; when a stylesheet changes, update both its CSS header version and the matching HTML cache key. Frontend regression tests verify the three status color rules and the corresponding cache keys.
 
