@@ -1,6 +1,6 @@
 # Historical Data Bundle v2 — техническая спецификация
 
-**Статус:** спецификация утверждена; доменный каталог и первые чистые контракты decimal/quality/manifest реализованы; интеграция в загрузчик, UI, адаптеры и оркестрация v2 не реализованы  
+**Статус:** спецификация утверждена; доменный каталог и первые чистые контракты decimal/quality/manifest реализованы; частичная интеграция в текущий Bybit BTCUSDT загрузчик выполнена для Decimal, нормализации свечей, аудита сетки и Manifest; UI v2, Binance adapters и multi-symbol orchestration не реализованы  
 **Версия спецификации:** 0.1.0  
 **Дата сверки API-контрактов:** 2026-12-07  
 **Целевой экран:** `/#historical-data-bundle`  
@@ -462,3 +462,18 @@ Capability matrix остаётся **не подтверждённой**. Реа
 Для них добавлен `core.test.mjs` с проверками точности, отрицательного Premium Index, OHLC, пропусков/дублей/out-of-range и manifest. CI включает syntax checks и этот тестовый набор.
 
 **Ограничение текущего шага:** существующий монолитный `historical-data-bundle.js` ещё не переведён на новые функции. Это намеренно отделено от извлечения чистых контрактов: следующий шаг — поочерёдно заменить в legacy loader дублирующие реализации и подключить builders, сохранив текущие CSV/Manifest контракты. До этой миграции новые модули не считаются источником истины для фактической выгрузки.
+
+
+## 17. Подключение чистых контрактов к legacy Bundle (2026-12-07)
+
+Текущий Bybit BTCUSDT loader переведён на общие доменные функции:
+
+- Decimal parsing/comparison/sum/equality теперь делегируются `decimal.mjs`; вход типа JavaScript `Number` отклоняется, так как исходная точность могла быть потеряна до проверки.
+- Candle OHLC и Last Price volume quality нормализуются через `normalizeBybitCandle` из `quality.mjs`.
+- Проверка ожидаемой UTC-сетки свечей выполняется через `auditTimestampGrid`; пропуски не заполняются.
+- Каждый legacy dataset manifest проходит `buildDatasetManifest`, включая UTC range, row count и SHA-256. Старые поля сохранены для совместимости, новые нормализованные поля добавлены.
+- Bundle index дополнительно проходит `buildBundleManifest`; прежняя структура bundle manifest сохранена, добавлены dataset_count и failures.
+
+Legacy CSV columns, filenames, ZIP entry layout, download workflow, Bybit-only BTCUSDT scope and existing snapshots remain unchanged.
+
+**Ограничение:** интеграция покрывает текущие candle/funding/OI/L-S выгрузки, но не означает готовность Bundle v2. Нет Binance adapters, пятисимвольного UI, пяти интервалов и multi-exchange planner. Полный regression CI должен пройти на актуальном commit перед следующим шагом.
