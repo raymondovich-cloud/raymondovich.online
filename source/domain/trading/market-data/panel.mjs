@@ -95,7 +95,8 @@ export function auditDatasetPanel({
     const datasetInterval = manifest.interval ?? null;
     const key = datasetKey(symbol, dataType, datasetInterval);
     if (seen.has(key)) {
-      failures.push({ key, reason: "duplicate_dataset" });
+      const duplicate = { key, required: requiredKeys.has(key), reason: "duplicate_dataset" };
+      (duplicate.required ? failures : optionalFailures).push(duplicate);
       continue;
     }
     seen.add(key);
@@ -122,10 +123,13 @@ export function auditDatasetPanel({
       if (quality.duplicates !== 0) reasons.push("duplicates_present");
       if (quality.invalid !== 0) reasons.push("invalid_rows_present");
       if (quality.out_of_range !== 0) reasons.push("out_of_range_rows_present");
+      if (quality.received !== dataset.rows.length) reasons.push("manifest_received_count_mismatch");
     }
+    if (manifest.row_count !== dataset.rows.length) reasons.push("manifest_row_count_mismatch");
 
     const timestamps = dataset.rows.map(row => row?.timestamp_ms);
-    const timestampsValid = timestamps.every(value => Number.isSafeInteger(value) && value >= 0);
+    const timestampsValid = timestamps.every(value => Number.isSafeInteger(value)
+      && value >= 0 && value <= 8640000000000000);
     if (!timestampsValid) reasons.push("invalid_timestamp");
     const strictlyIncreasing = timestampsValid
       && timestamps.every((value, index) => index === 0 || value > timestamps[index - 1]);
@@ -220,15 +224,51 @@ export function auditDatasetPanel({
     }
   }
 
-  const coverageIntersection = candleCoverage.length === 0 ? null : {
-    start_ms: Math.max(...candleCoverage.map(item => item.start_ms)),
-    end_exclusive_ms: Math.min(...candleCoverage.map(item => item.end_exclusive_ms))
-  };
-  if (coverageIntersection && coverageIntersection.end_exclusive_ms <= coverageIntersection.start_ms) {
-    coverageIntersection.empty = true;
-  } else if (coverageIntersection) {
-    coverageIntersection.empty = false;
+  const requiredCandleKeys = [...requiredKeys].filter(key => {
+    const dataType = key.split("/")[1];
+    return !eventTypes.has(dataType);
+  });
+  const availableRequiredGrids = requiredCandleKeys
+    .map(key => ({ key, timestamps: candleGrids.get(key) }))
+    .filter(item => item.timestamps);
+  let commonTimestamps = availableRequiredGrids.length === 0
+    ? []
+    : [...availableRequiredGrids[0].timestamps];
+  for (const item of availableRequiredGrids.slice(1)) {
+    const candidate = new Set(item.timestamps);
+    commonTimestamps = commonTimestamps.filter(timestamp => candidate.has(timestamp));
   }
+  commonTimestamps.sort((a, b) => a - b);
+  const coverageSegments = [];
+  for (const timestamp of commonTimestamps) {
+    const last = coverageSegments[coverageSegments.length - 1];
+    if (!last || timestamp !== last.end_exclusive_ms) {
+      coverageSegments.push({
+        start_ms: timestamp,
+        end_exclusive_ms: timestamp + stepMs,
+        timestamp_count: 1
+      });
+    } else {
+      last.end_exclusive_ms += stepMs;
+      last.timestamp_count += 1;
+    }
+  }
+  const coverageIntersection = requiredCandleKeys.length === 0 ? null : {
+    expected_dataset_count: requiredCandleKeys.length,
+    included_dataset_count: availableRequiredGrids.length,
+    common_timestamp_count: commonTimestamps.length,
+    segments: coverageSegments,
+    full_requested_range: requiredCandleKeys.length === availableRequiredGrids.length
+      && coverageSegments.length === 1
+      && coverageSegments[0].start_ms === startMs
+      && coverageSegments[0].end_exclusive_ms === endMs
+      && commonTimestamps.length === (endMs - startMs) / stepMs
+  };
+  const requiredEventCount = symbols.length * eventDataTypes.length;
+  const auditedRequiredEvents = audited.filter(item => item.required && eventTypes.has(item.data_type));
+  const eventCoverageVerified = requiredEventCount === 0 ? null
+    : auditedRequiredEvents.length === requiredEventCount
+      && auditedRequiredEvents.every(item => item.valid && item.coverage?.historical_coverage_verified === true);
 
   return {
     exchange,
@@ -243,6 +283,7 @@ export function auditDatasetPanel({
     datasets: audited,
     cross_symbol_alignment: alignment,
     candle_coverage_intersection: coverageIntersection,
-    event_coverage_is_independently_verified: eventDataTypes.length > 0
+    event_coverage_requires_independent_evidence: eventDataTypes.length > 0,
+    event_coverage_verified: eventCoverageVerified
   };
 }
