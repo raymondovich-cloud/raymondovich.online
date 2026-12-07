@@ -482,3 +482,14 @@ Legacy CSV columns, filenames, ZIP entry layout, download workflow, Bybit-only B
 ### Дополнение к Manifest для Funding events
 
 Funding — event stream без фиксированной candle grid. Отсутствие дублей и некорректных ставок подтверждает только integrity полученных событий, но не полноту исторического покрытия. Поэтому общий `quality.complete` для Funding остаётся `false`, пока полнота не подтверждена отдельным проверяемым расписанием/источником; `quality.integrity_valid` сохраняет результат проверки самих полученных записей. Нельзя подменять отсутствие ошибки доказательством полноты.
+
+
+### Дополнительное извлечение Decimal-safe quality validators
+
+В `quality.mjs` добавлены и подключены к legacy Bundle чистые функции:
+
+- `areNonNegativeDecimals` — проверка Open Interest без преобразования в Number;
+- `isDecimalInRange` — точная проверка Long/Short ratios в диапазоне [0, 1];
+- `isValidFundingRate` — синтаксическая проверка Funding Rate, допускающая положительные, нулевые и отрицательные значения.
+
+Проверки используются в соответствующих Bybit auxiliary/Funding paths. Для Funding валидность значения не трактуется как доказательство полноты исторических событий. Добавлены unit и regression assertions. Эти изменения не расширяют наборы данных или UI.
