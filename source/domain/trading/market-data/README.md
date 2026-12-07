@@ -15,3 +15,6 @@ Market-data domain contracts, normalization rules and quality metadata.
 The legacy Bybit BTCUSDT Bundle delegates Decimal arithmetic, candle normalization, candle-grid auditing, Funding Rate validation, Open Interest non-negativity, Long/Short ratio bounds and manifest validation to these pure modules. Funding integrity remains distinct from coverage completeness: a valid event stream is not proof that all expected historical events were returned.
 
 The modules have no DOM, network, or provider credentials. Binance adapters, multi-symbol orchestration and the new UI are not implemented.
+
+- `export.mjs`: shared CSV serialization and legacy ZIP32 archive assembly. CSV retains the existing CRLF/quoting contract. ZIP entry names are validated; duplicate, unsafe, invalid, and ZIP32-overflow inputs fail explicitly. ZIP64 and compression are not supported.
+- `export.test.mjs`: regression coverage for CSV byte layout, UTF-8 ZIP entries, ZIP32 directory records, unsafe paths, duplicates, and the legacy Bundle file list.
