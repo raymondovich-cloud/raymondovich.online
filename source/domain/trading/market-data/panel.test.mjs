@@ -17,6 +17,7 @@ function dataset({ symbol = "BTCUSDT", dataType = "LAST_PRICE", exchange = "Bybi
     manifest: {
       exchange, market_type: marketType, symbol, data_type: dataType,
       interval: event ? null : interval,
+      row_count: rows.length,
       requested_start: iso(startMs), requested_end: iso(endMs),
       quality: event
         ? { complete: false, received: rows.length, duplicates: 0, invalid: 0, out_of_range: 0, integrity_valid: true, ...quality }
@@ -47,7 +48,9 @@ test("panel accepts complete equal-range datasets for every symbol and required 
   assert.equal(result.cross_symbol_alignment.length, 2);
   assert.ok(result.cross_symbol_alignment.every(item => item.aligned));
   assert.deepEqual(result.candle_coverage_intersection, {
-    start_ms: startMs, end_exclusive_ms: endMs, empty: false
+    expected_dataset_count: 4, included_dataset_count: 4, common_timestamp_count: 3,
+    segments: [{ start_ms: startMs, end_exclusive_ms: endMs, timestamp_count: 3 }],
+    full_requested_range: true
   });
 });
 
@@ -65,6 +68,9 @@ test("panel rejects gaps, duplicates and invalid dataset identity", () => {
   assert.ok(result.failures.some(item => item.reasons?.includes("missing_candles")));
   assert.ok(result.failures.some(item => item.reasons?.includes("duplicates_present")));
   assert.ok(result.failures.some(item => item.reasons?.includes("exchange_mismatch")));
+  assert.equal(result.candle_coverage_intersection.common_timestamp_count, 2);
+  assert.equal(result.candle_coverage_intersection.segments.length, 2);
+  assert.equal(result.candle_coverage_intersection.full_requested_range, false);
 });
 
 test("panel rejects different requested periods and non-aligned symbol grids", () => {
@@ -111,6 +117,7 @@ test("Funding can only pass with explicit schedule and full-range coverage evide
     datasets: [dataset({ dataType: "LAST_PRICE" }), dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }), funding1, funding2]
   });
   assert.equal(result.complete, true);
+  assert.equal(result.event_coverage_verified, true);
 });
 
 test("panel keeps optional dataset failures separate from required completion", () => {
@@ -170,4 +177,32 @@ test("panel rejects an absent required symbol and family combination", () => {
   assert.ok(result.failures.some(item =>
     item.key === "ETHUSDT/MARK_PRICE/15m" && item.reason === "required_dataset_missing"
   ));
+});
+
+test("panel validates manifest row counts and received counts against actual rows", () => {
+  const malformed = dataset({ dataType: "LAST_PRICE" });
+  malformed.manifest.row_count = 99;
+  malformed.manifest.quality.received = 88;
+  const result = auditDatasetPanel({
+    ...baseOptions,
+    datasets: [malformed, dataset({ dataType: "MARK_PRICE" }),
+      dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }),
+      dataset({ symbol: "ETHUSDT", dataType: "MARK_PRICE" })]
+  });
+  assert.equal(result.complete, false);
+  assert.ok(result.failures.some(item => item.reasons?.includes("manifest_row_count_mismatch")));
+  assert.ok(result.failures.some(item => item.reasons?.includes("manifest_received_count_mismatch")));
+});
+
+test("duplicate optional dataset is isolated from required panel completion", () => {
+  const optional = dataset({ dataType: "OPEN_INTEREST", interval: "15m" });
+  const result = auditDatasetPanel({
+    ...baseOptions,
+    datasets: [dataset({ dataType: "LAST_PRICE" }), dataset({ dataType: "MARK_PRICE" }),
+      dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }), dataset({ symbol: "ETHUSDT", dataType: "MARK_PRICE" }),
+      optional, optional]
+  });
+  assert.equal(result.complete, true);
+  assert.equal(result.optional_failures.length, 1);
+  assert.equal(result.optional_failures[0].reason, "duplicate_dataset");
 });
