@@ -162,7 +162,7 @@ try {
   const deadline = Date.now() + 15000;
   let pageReady = false;
   while (Date.now() < deadline) {
-    pageReady = await evaluate("Boolean(document.getElementById('start') && document.getElementById('startDate') && document.getElementById('endDate'))");
+    pageReady = await evaluate("document.readyState === 'complete' && Boolean(document.getElementById('start') && document.getElementById('startDate') && document.getElementById('endDate'))");
     if (pageReady) break;
     await new Promise(resolve => setTimeout(resolve, 100));
   }
