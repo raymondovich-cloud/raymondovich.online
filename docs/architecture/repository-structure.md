@@ -33,13 +33,14 @@ raymondovich.online/
 │   │   ├── ai-traders/
 │   │   ├── market-data-downloader/
 │   │   ├── mark-price-downloader/
-│   │   ├── historical-data-bundle/
+│   │   ├── historical-data-bundle/        # legacy Bundle + panel adapter and tests
 │   │   ├── bottom-navigation.js
 │   │   └── workspace-header.js
 │   ├── domain/
 │   │   └── trading/
 │   │       └── market-data/
 │   │           ├── catalog.js
+│   │           ├── panel.mjs               # equal-range panel quality contract
 │   │           └── README.md
 │   ├── infrastructure/
 │   │   ├── auth/
@@ -59,10 +60,10 @@ raymondovich.online/
 - `source/app`: маршрутизация, lifecycle приложения, защита маршрутов и композиция экранов.
 - `source/modules/projects`: каталог доступных проектов; не содержит бизнес-логику торговой системы.
 - `source/modules/ai-traders`: интерфейс рабочей области AI System Trader.
-- `source/modules/market-data-downloader`, `source/modules/mark-price-downloader` и `source/modules/historical-data-bundle`: интерфейсные оболочки инструментов проекта.
+- `source/modules/market-data-downloader`, `source/modules/mark-price-downloader` и `source/modules/historical-data-bundle`: интерфейсные оболочки инструментов проекта. В Historical Bundle `panel-adapter.mjs` переводит legacy `items[]` в общий свечной panel audit; `panel-adapter.test.mjs` проверяет контракт адаптера.
 - `source/modules/bottom-navigation.js`: навигация внутри AI System Trader; не подключать её к каталогу проектов или публичным страницам.
 - `source/design-sistem`: стили и визуальные компоненты.
-- `source/domain/trading`: торговая предметная область; `market-data/catalog.js` — общий каталог возможностей и ограничений источников данных.
+- `source/domain/trading`: торговая предметная область; `market-data/catalog.js` — общий каталог возможностей и ограничений источников данных, `panel.mjs` — независимый аудит полноты и согласованности исторической панели.
 - `source/infrastructure`: Auth и API-клиенты.
 - `services/trading-engine`: Python-движок и его тесты.
 - `services/market-data-share`: Cloudflare Worker для временного обмена датасетами.
