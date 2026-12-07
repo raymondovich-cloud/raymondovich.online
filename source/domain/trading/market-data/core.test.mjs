@@ -27,6 +27,10 @@ test("Bybit candle normalization preserves decimal strings and Last volume", () 
   assert.equal(row.base_volume, "12.300");
   assert.equal(row.quote_volume, "1234.500");
   assert.equal(row.quality_status, "valid");
+  assert.throws(() => normalizeBybitCandle(
+    ["8640000000000001", "100", "101", "99", "100"],
+    { symbol: "BTCUSDT", interval: "15m", dataType: "MARK_PRICE" }
+  ), /timestamp/);
 });
 
 test("Premium Index accepts negative values but enforces OHLC ordering", () => {
