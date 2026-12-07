@@ -256,7 +256,7 @@ test("Open Interest and Long/Short Ratio paginate independently and audit the ex
   const calls = [];
   const pages = [
     { result: { list: [
-      { timestamp: "900000", openInterest: "10.0", singleOpenInterest: "5.0" },
+      { timestamp: "900000", openInterest: "-10.0", singleOpenInterest: "5.0" },
       { timestamp: "1800000", openInterest: "11.0", singleOpenInterest: "5.5" }
     ], nextPageCursor: "page-2" } },
     { result: { list: [
@@ -285,7 +285,8 @@ test("Open Interest and Long/Short Ratio paginate independently and audit the ex
   assert.equal(result.expected, 4);
   assert.equal(result.missing, 0);
   assert.equal(result.rows.length, 4);
-  assert.equal(result.invalid, 0);
+  assert.equal(result.invalid, 1);
+  assert.equal(result.rows[0].quality_status, "invalid");
 });
 
 
@@ -304,7 +305,7 @@ test("Long/Short Account Ratio uses its own period contract and cursor paginatio
   const end = source.indexOf("\nfunction aggregate15m(", start);
   const calls = [];
   const pages = [
-    { result: { list: [{ timestamp: "3600000", buyRatio: "0.51", sellRatio: "0.49" }], nextPageCursor: "ratio-next" } },
+    { result: { list: [{ timestamp: "3600000", buyRatio: "1.01", sellRatio: "-0.01" }], nextPageCursor: "ratio-next" } },
     { result: { list: [{ timestamp: "7200000", buyRatio: "0.48", sellRatio: "0.52" }], nextPageCursor: "" } }
   ];
   const context = {
@@ -313,8 +314,10 @@ test("Long/Short Account Ratio uses its own period contract and cursor paginatio
     requestPayload: async (endpoint, params) => { calls.push({ endpoint, params }); return pages.shift(); },
     sleep: async () => {},
     utc: value => new Date(value).toISOString(),
-    isDecimalString: value => /^\d+(?:\.\d+)?$/.test(String(value)),
-    decimalCompare: (a, b) => Number(a) < Number(b) ? -1 : Number(a) > Number(b) ? 1 : 0
+    isDecimalString: isDecimalStringExact,
+    decimalCompare: decimalCompareExact,
+    areNonNegativeDecimals,
+    isDecimalInRange
   };
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testAuxiliarySeries = auxiliarySeries;", context);
   const result = await context.testAuxiliarySeries("LONG_SHORT_RATIO", { name: "1h", ms: 3600000 }, 3600000, 10800000, () => {});
@@ -325,7 +328,8 @@ test("Long/Short Account Ratio uses its own period contract and cursor paginatio
   assert.equal(calls[1].params.cursor, "ratio-next");
   assert.equal(result.expected, 2);
   assert.equal(result.missing, 0);
-  assert.equal(result.invalid, 0);
+  assert.equal(result.invalid, 1);
+  assert.equal(result.rows[0].quality_status, "invalid");
 });
 
 
