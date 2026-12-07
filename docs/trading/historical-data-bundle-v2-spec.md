@@ -1,6 +1,6 @@
 # Historical Data Bundle v2 — техническая спецификация
 
-**Статус:** спецификация утверждена; доменный каталог и чистые контракты decimal/quality/manifest/export реализованы; legacy Bybit BTCUSDT загрузчик использует общие Decimal, quality, manifest, CSV и ZIP32 функции; UI v2, Binance adapters и multi-symbol orchestration не реализованы  
+**Статус:** спецификация утверждена; доменный каталог и чистые контракты decimal/quality/manifest/export/aggregation реализованы; legacy Bybit BTCUSDT загрузчик использует общие Decimal, quality, manifest, CSV и ZIP32 функции; UI v2, Binance adapters и multi-symbol orchestration не реализованы  
 **Версия спецификации:** 0.1.0  
 **Дата сверки API-контрактов:** 2026-12-07  
 **Целевой экран:** `/#historical-data-bundle`  
@@ -532,5 +532,4 @@ Legacy aggregation перенесена в `source/domain/trading/market-data/ag
 
 Добавлены тесты точного реального regression-вектора BTCUSDT, проверки неполных,
 дублирующихся и невалидных групп, а также проверки некорректного входа. Новый
-тестовый модуль включён в CI. Следующая проверка — полный CI на актуальном commit;
-Binance и multi-symbol работа пока не начинается.
+тестовый модуль включён в CI. Полный CI run `47814438154` завершился `success` на commit `93179a9c833f0d425728fdae4f688c89a9ce9d2b`: 70 Python tests и все 50 frontend Node tests прошли, включая четыре aggregation tests. Binance и multi-symbol работа пока не начинается.
