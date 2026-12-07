@@ -1,7 +1,7 @@
 # Raymondovich.online
 
-**Version:** 1.4.3  
-**Updated:** 2026-12-06
+**Version:** 1.4.4  
+**Updated:** 2026-12-07
 
 Закрытая рабочая часть экосистемы Raymondovich. После авторизации администратора открывается каталог проектов. Сейчас в нём доступен **AI System Trader** с инструментами Bybit Market Data Downloader, Bybit Mark Price Downloader и Historical Data Bundle.
 
@@ -29,6 +29,7 @@
 - [Состояние перенесённого торгового движка](docs/trading/engine-current-state.md)
 - [Bybit Mark Price Downloader](docs/trading/mark-price-downloader.md)
 - [Bybit Historical Data Bundle](docs/trading/historical-data-bundle.md)
+- [Historical Data Bundle v2 — проектирование](docs/trading/historical-data-bundle-v2-spec.md)
 
 ## Перенесённый функционал
 
