@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { executeDownloadPlan } from "./download-orchestrator.mjs";
+import { buildDownloadPlan } from "./download-planner.mjs";
 
 function plan(jobs) {
   return { exchange: "BYBIT", job_count: jobs.length, jobs: jobs.map((job, index) => ({
@@ -147,4 +148,26 @@ test("default orchestrator concurrency is one active job", async () => {
   });
   assert.equal(result.complete, true);
   assert.equal(maxActive, 1);
+});
+
+
+test("planner output satisfies orchestrator job contract with required and optional families", async () => {
+  const startMs = Date.UTC(2025, 0, 1);
+  const endMs = startMs + 86400000;
+  const planned = buildDownloadPlan({
+    exchange: "BYBIT",
+    symbols: ["BTCUSDT"],
+    dataTypes: ["LAST_PRICE", "MARK_PRICE", "FUNDING_RATE"],
+    intervalsByDataType: { LAST_PRICE: ["15m"], MARK_PRICE: ["15m"] },
+    startMs,
+    endMs,
+    asOfMs: Date.UTC(2026, 0, 1)
+  });
+  const result = await executeDownloadPlan(planned, {
+    executeJob: async job => ({ job_id: job.job_id })
+  });
+  assert.equal(result.complete, true);
+  assert.equal(result.total_jobs, 3);
+  assert.equal(result.required_failures.length, 0);
+  assert.equal(result.optional_failures.length, 0);
 });
