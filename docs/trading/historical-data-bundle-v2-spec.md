@@ -385,3 +385,28 @@ Bundle manifest должен включать выбранные парамет�
 - [Long/Short Ratio](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Long-Short-Ratio)
 
 API contracts and availability must be rechecked before implementation because exchanges can change endpoint limits, data retention and symbol status.
+
+
+## 14. Bounded capability probe (implemented, execution pending)
+
+Первый эмпирический этап вынесен в read-only скрипт
+`tools/research_results/probe_bundle_api_capabilities.py` и workflow
+`.github/workflows/bundle-api-capability-probe.yml`.
+
+Объём проверки:
+
+- 2 независимых источника: Bybit V5 Linear и Binance USDⓈ-M;
+- 5 символов: BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT, DOGEUSDT;
+- 4 свечных семейства: Last, Mark, Index, Premium Index;
+- 5 интервалов: 5m, 15m, 30m, 1h, 2h;
+- 2 временные точки на комбинацию: недавняя (примерно 6 часов до запуска) и историческая (примерно 90 дней до запуска);
+- актуальные Instrument Metadata по каждому символу;
+- последние 2 доступных Funding events по каждому символу.
+
+Плановый объём — 412 HTTP GET-запросов: 400 свечных выборок, 2 metadata-запроса и 10 Funding-запросов. Запросы последовательные, с паузой 200 мс, тайм-аутом 15 секунд и без автоматических повторов. Используются только публичные endpoints: без ключей, прокси и попыток обхода региональных ограничений.
+
+Артефакт workflow: `bundle-api-capability-report.json`. Для каждой выборки сохраняются HTTP/provider status, задержка, количество строк, границы timestamps и текст ошибки. Статусы `empty`, `provider_error`, `http_error`, `transport_error` и `unexpected_shape` не трактуются как подтверждённая поддержка.
+
+**Ограничение доказательности:** успешный ответ на двух временных точках подтверждает только доступность endpoint для конкретного символа/интервала из конкретной среды в момент запроса. Он не подтверждает полноту, непрерывность, глубину хранения, отсутствие пропусков или качество исторического ряда. Эти проверки выполняются отдельным этапом на реальной выгрузке.
+
+Workflow добавлен в feature branch, но его фактический запуск пока не подтверждён: GitHub Actions не вернул run для commit, создавшего workflow. До получения артефакта capability matrix считается непроверенной эмпирически. Ошибки 403/451, DNS, timeout и rate limit должны быть записаны как ограничения среды/доступа, а не как доказательство отсутствия данных у биржи.
