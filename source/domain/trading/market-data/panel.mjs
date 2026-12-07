@@ -82,7 +82,6 @@ export function auditDatasetPanel({
   const failures = [];
   const optionalFailures = [];
   const candleGrids = new Map();
-  const candleCoverage = [];
 
   for (const dataset of datasets) {
     if (!dataset || !dataset.manifest || !Array.isArray(dataset.rows)) {
@@ -178,7 +177,6 @@ export function auditDatasetPanel({
             end_exclusive_ms: timestamps[timestamps.length - 1] + stepMs,
             complete: grid.complete
           };
-          if (requiredKeys.has(key)) candleCoverage.push(coverage);
         } else {
           coverage = { kind: "candle", start_ms: null, end_exclusive_ms: null, complete: false };
         }
