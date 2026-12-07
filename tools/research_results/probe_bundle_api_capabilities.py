@@ -79,13 +79,15 @@ def request_json(exchange: str, path: str, params: dict[str, Any]) -> dict[str, 
             "http_status": error.code,
             "elapsed_ms": round((time.monotonic() - started) * 1000, 1),
             "payload": None,
-            "transport_error": body[:500],
+            "http_error_body": body[:500],
+            "transport_error": None,
         }
     except Exception as error:  # DNS, timeout, TLS, invalid JSON, etc.
         return {
             "http_status": None,
             "elapsed_ms": round((time.monotonic() - started) * 1000, 1),
             "payload": None,
+            "http_error_body": None,
             "transport_error": f"{type(error).__name__}: {error}"[:500],
         }
 
@@ -136,6 +138,7 @@ def classify(exchange: str, response: dict[str, Any], family: str | None = None)
             else payload.get("code") if isinstance(payload, dict) and exchange == "binance" else None,
         "provider_message": payload.get("retMsg") if isinstance(payload, dict) and exchange == "bybit"
             else payload.get("msg") if isinstance(payload, dict) and exchange == "binance" else None,
+        "http_error_body": response.get("http_error_body"),
         "transport_error": response["transport_error"],
     }
 
@@ -177,12 +180,13 @@ def probe_metadata_and_funding() -> list[dict[str, Any]]:
         item = next((row for row in bybit_rows if row.get("symbol") == symbol), None)
         results.append({
             "exchange": "bybit", "kind": "instrument_metadata", "symbol": symbol,
-            "status": "ok" if item else "not_found" if bybit_metadata["http_status"] == 200 and not bybit_metadata["transport_error"] else "request_error",
+            "status": "transport_error" if bybit_metadata["transport_error"] else "http_error" if bybit_metadata["http_status"] != 200 else "ok" if item else "not_found",
             "contract_status": item.get("status") if item else None,
             "launch_time": item.get("launchTime") if item else None,
             "tick_size": item.get("priceFilter", {}).get("tickSize") if item else None,
             "qty_step": item.get("lotSizeFilter", {}).get("qtyStep") if item else None,
             "http_status": bybit_metadata["http_status"],
+            "http_error_body": bybit_metadata.get("http_error_body"),
             "transport_error": bybit_metadata["transport_error"],
         })
 
@@ -195,13 +199,14 @@ def probe_metadata_and_funding() -> list[dict[str, Any]]:
         filters = {row.get("filterType"): row for row in item.get("filters", [])} if item else {}
         results.append({
             "exchange": "binance", "kind": "instrument_metadata", "symbol": symbol,
-            "status": "ok" if item else "not_found" if binance_info["http_status"] == 200 and not binance_info["transport_error"] else "request_error",
+            "status": "transport_error" if binance_info["transport_error"] else "http_error" if binance_info["http_status"] != 200 else "ok" if item else "not_found",
             "contract_status": item.get("status") if item else None,
             "contract_type": item.get("contractType") if item else None,
             "onboard_date": item.get("onboardDate") if item else None,
             "tick_size": filters.get("PRICE_FILTER", {}).get("tickSize") if item else None,
             "qty_step": filters.get("LOT_SIZE", {}).get("stepSize") if item else None,
             "http_status": binance_info["http_status"],
+            "http_error_body": binance_info.get("http_error_body"),
             "transport_error": binance_info["transport_error"],
         })
 
@@ -238,6 +243,7 @@ def probe_metadata_and_funding() -> list[dict[str, Any]]:
                 "first_timestamp_ms": min(timestamps) if timestamps else None,
                 "last_timestamp_ms": max(timestamps) if timestamps else None,
                 "http_status": response["http_status"],
+                "http_error_body": response.get("http_error_body"),
                 "transport_error": response["transport_error"],
                 "endpoint": path,
             })
@@ -280,7 +286,11 @@ def main() -> None:
             "proxy_used": False, "retries": 0,
             "delay_seconds": REQUEST_DELAY_SECONDS, "timeout_seconds": TIMEOUT_SECONDS,
         },
-        "summary": {"total_checks": len(results), "status_counts": counts},
+        "summary": {
+            "total_checks": len(results),
+            "http_requests_expected": 400 + 2 + len(SYMBOLS) * 2,
+            "status_counts": counts,
+        },
         "results": results,
         "interpretation": (
             "A successful two-row sample confirms only that this endpoint returned data "
