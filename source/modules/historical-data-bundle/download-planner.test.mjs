@@ -234,3 +234,17 @@ test("optional candle families remain optional when required panel families are 
   assert.equal(plan.jobs.filter(job => job.required).length, 2);
   assert.equal(plan.jobs.find(job => job.data_type === "INDEX_PRICE").required, false);
 });
+
+test("optional-only candle selections do not create an empty required panel", () => {
+  const plan = buildDownloadPlan({
+    exchange: "BYBIT",
+    symbols: ["BTCUSDT"],
+    dataTypes: ["LAST_PRICE"],
+    intervalsByDataType: { LAST_PRICE: ["15m"] },
+    requiredDataTypes: [],
+    startMs,
+    endMs
+  });
+  assert.equal(plan.jobs[0].required, false);
+  assert.equal(plan.panels.length, 0);
+});
