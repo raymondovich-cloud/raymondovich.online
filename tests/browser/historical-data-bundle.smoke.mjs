@@ -172,7 +172,7 @@ try {
             return row;
           });
           list.reverse();
-        } else if (endpoint === "funding/history") {
+        } else if (endpoint === "history") {
           list = [0,1,2].map(index => ({ fundingRateTimestamp: String(start + (index + 1) * 8 * 3600000), fundingRate: index === 1 ? "-0.0001" : "0.0001" })).reverse();
         } else if (endpoint === "open-interest" || endpoint === "account-ratio") {
           const step = (url.searchParams.get("intervalTime") || url.searchParams.get("period")) === "15min" ? 900000 : 3600000;
@@ -219,7 +219,7 @@ try {
   const callSummary = await evaluate("window.__bundleSmokeCalls.map(call => call.path.split('/').at(-1))");
   assert.ok(Array.isArray(callSummary) && callSummary.length >= 15, "mocked Bybit endpoints were called");
   assert.ok(callSummary.includes("kline") && callSummary.includes("mark-price-kline"));
-  assert.ok(callSummary.includes("funding/history"));
+  assert.ok(callSummary.includes("history"));
   assert.ok(callSummary.includes("instruments-info") && callSummary.includes("risk-limit"));
 
   await evaluate("document.querySelector('#resultList button.primary')?.click()");
@@ -272,7 +272,8 @@ try {
     assert.equal(hash(bytes), file.sha256, "bundle SHA-256 matches exact ZIP entry bytes: " + file.filename);
   }
   for (const dataset of bundleManifest.datasets) {
-    const manifestName = [...entries.keys()].find(name => name.endsWith("_" + dataset.data_type.toLowerCase() + "_" + (dataset.interval ?? "funding") + "-manifest.json"));
+    const datasetManifest = dataset.manifest ?? dataset;
+    const manifestName = [...entries.keys()].find(name => name.endsWith("_" + datasetManifest.data_type.toLowerCase() + "_" + (datasetManifest.interval ?? "funding") + "-manifest.json"));
     assert.ok(manifestName, "individual manifest exists for " + dataset.data_type + " " + dataset.interval);
     const manifest = JSON.parse(entries.get(manifestName).toString("utf8"));
     const csvName = manifestName.replace("-manifest.json", ".csv");
