@@ -52,10 +52,13 @@ test("Binance retention limits are explicit and never silently trim the requeste
     dataTypes: ["OPEN_INTEREST"],
     intervalsByDataType: { OPEN_INTEREST: ["1h"] },
     startMs,
-    endMs
+    endMs,
+    asOfMs: Date.UTC(2026, 1, 1)
   });
   const job = plan.jobs[0];
+  assert.equal(plan.as_of_ms, Date.UTC(2026, 1, 1));
   assert.equal(job.retention.days, 30);
+  assert.equal(job.retention.earliest_possible_start_ms, Date.UTC(2026, 1, 1) - 30 * day);
   assert.equal(job.retention.requested_start_within_window, false);
   assert.equal(job.requested_range.start_ms, startMs);
   assert.equal(job.requested_range.end_exclusive_ms, endMs);
@@ -164,4 +167,36 @@ test("planner marks optional job families without weakening required candle pane
   assert.deepEqual(plan.required_panel_data_types, ["LAST_PRICE", "MARK_PRICE"]);
   assert.equal(plan.jobs.find(job => job.data_type === "OPEN_INTEREST").required, false);
   assert.deepEqual(plan.panels[0].required_data_types, ["LAST_PRICE", "MARK_PRICE"]);
+});
+
+
+test("retention window is measured from planning time, not the requested end date", () => {
+  const asOfMs = Date.UTC(2026, 1, 1);
+  const recentStart = Date.UTC(2026, 0, 10);
+  const recentEnd = Date.UTC(2026, 0, 15);
+  const plan = buildDownloadPlan({
+    exchange: "BINANCE",
+    symbols: ["BTCUSDT"],
+    dataTypes: ["OPEN_INTEREST"],
+    intervalsByDataType: { OPEN_INTEREST: ["1h"] },
+    startMs: recentStart,
+    endMs: recentEnd,
+    asOfMs
+  });
+  assert.equal(plan.jobs[0].retention.requested_start_within_window, true);
+  assert.equal(plan.jobs[0].retention.earliest_possible_start_ms, asOfMs - 30 * day);
+});
+
+test("job identity includes the exact requested UTC range", () => {
+  const base = {
+    exchange: "BYBIT",
+    symbols: ["BTCUSDT"],
+    dataTypes: ["LAST_PRICE"],
+    intervalsByDataType: { LAST_PRICE: ["15m"] },
+    asOfMs: Date.UTC(2026, 1, 1)
+  };
+  const first = buildDownloadPlan({ ...base, startMs, endMs });
+  const second = buildDownloadPlan({ ...base, startMs: startMs + day, endMs });
+  assert.notEqual(first.jobs[0].job_id, second.jobs[0].job_id);
+  assert.ok(first.jobs[0].job_id.endsWith("/" + startMs + "/" + endMs));
 });
