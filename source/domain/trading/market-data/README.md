@@ -9,9 +9,9 @@ Market-data domain contracts, normalization rules and quality metadata.
 ## Extracted pure contracts
 
 - `decimal.mjs`: exact decimal parsing, comparison, equality and summation using BigInt coefficients and decimal scales. Financial inputs must arrive as strings or BigInt; JavaScript Number is rejected because precision may already have been lost.
-- `quality.mjs`: Bybit candle normalization, OHLC validation and fixed UTC-grid audit. The audit reports missing/duplicate/out-of-range timestamps and never fills or synthesizes records.
-- `manifest.mjs`: validated per-dataset and bundle manifest builders. It enforces UTC ISO timestamps, non-negative safe row counts and SHA-256 syntax. Hashes must describe exact exported bytes.
+- `quality.mjs`: Bybit candle normalization, OHLC validation, fixed UTC-grid audit, exact decimal range checks, non-negative value checks and Funding Rate syntax validation. It never fills or synthesizes missing records.
+- `manifest.mjs`: validated per-dataset and bundle manifest builders. It enforces UTC timestamps, non-negative safe row counts and SHA-256 syntax. Hashes must describe exact exported bytes.
 
-The existing Bundle now delegates decimal arithmetic, Bybit candle normalization, candle-grid auditing and manifest validation to these pure modules. Thin decimal wrappers remain temporarily to preserve legacy function boundaries and regression harnesses. Funding/event quality remains event-specific and is not forced onto a candle grid.
+The legacy Bybit BTCUSDT Bundle delegates Decimal arithmetic, candle normalization, candle-grid auditing, Funding Rate validation, Open Interest non-negativity, Long/Short ratio bounds and manifest validation to these pure modules. Funding integrity remains distinct from coverage completeness: a valid event stream is not proof that all expected historical events were returned.
 
 The modules have no DOM, network, or provider credentials. Binance adapters, multi-symbol orchestration and the new UI are not implemented.
