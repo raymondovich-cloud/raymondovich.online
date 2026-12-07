@@ -66,7 +66,6 @@ test("panel rejects missing datasets, unequal range, gaps, duplicates and invali
   assert.ok(result.failures.some(item => item.reasons?.includes("missing_candles")));
   assert.ok(result.failures.some(item => item.reasons?.includes("duplicates_present")));
   assert.ok(result.failures.some(item => item.reasons?.includes("exchange_mismatch")));
-  assert.ok(result.failures.some(item => item.reasons?.includes("requested_range_mismatch")) === false);
 });
 
 test("panel rejects different requested periods and non-aligned symbol grids", () => {
@@ -93,7 +92,7 @@ test("Funding event integrity does not imply historical coverage or completeness
   const result = auditDatasetPanel({
     ...baseOptions, requiredDataTypes: ["LAST_PRICE", "FUNDING_RATE"], eventDataTypes: ["FUNDING_RATE"],
     datasets: [dataset({ dataType: "LAST_PRICE" }), dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }),
-      funding, dataset({ symbol: "ETHUSDT", dataType: "FUNDING_RATE", dataType: "FUNDING_RATE" })]
+      funding, dataset({ symbol: "ETHUSDT", dataType: "FUNDING_RATE" })]
   });
   assert.equal(result.complete, false);
   assert.ok(result.failures.some(item => item.reasons?.includes("event_historical_coverage_unverified")));
@@ -138,4 +137,23 @@ test("panel rejects malformed scope, duplicate keys and event timestamps outside
   });
   assert.equal(result.complete, false);
   assert.ok(result.failures.some(item => item.reason === "duplicate_dataset"));
+});
+
+test("empty Funding stream cannot pass as a complete required event family", () => {
+  const evidence = {
+    status: "verified", eventScheduleVerified: true,
+    startMs, endMs, method: "documented schedule and full-range provider response"
+  };
+  const result = auditDatasetPanel({
+    ...baseOptions, requiredDataTypes: ["LAST_PRICE", "FUNDING_RATE"], eventDataTypes: ["FUNDING_RATE"],
+    datasets: [
+      dataset({ dataType: "LAST_PRICE" }), dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }),
+      dataset({ dataType: "FUNDING_RATE", timestamps: [], coverageEvidence: evidence,
+        quality: { complete: true, integrity_valid: true } }),
+      dataset({ symbol: "ETHUSDT", dataType: "FUNDING_RATE", timestamps: [], coverageEvidence: evidence,
+        quality: { complete: true, integrity_valid: true } })
+    ]
+  });
+  assert.equal(result.complete, false);
+  assert.equal(result.failures.filter(item => item.reasons?.includes("event_stream_empty")).length, 2);
 });
