@@ -729,3 +729,34 @@ Funding/event coverage проверяется отдельным механиз�
 не создаёт очередь, не отменяет задачи и не подключён к UI. Реальный загрузчик
 по-прежнему Bybit BTCUSDT-only; Binance adapters и multi-symbol orchestration
 пока не реализованы.
+
+
+## 23. Базовый bounded download orchestrator (2026-12-07)
+
+Добавлен `source/modules/historical-data-bundle/download-orchestrator.mjs`.
+`executeDownloadPlan()` принимает один venue-isolated plan и injected
+`executeJob(job, { signal })` adapter.
+
+Ответственность orchestrator:
+- ограниченная параллельность (1–16 workers);
+- сохранение исходного порядка результатов независимо от порядка завершения;
+- изоляция ошибок отдельных jobs без автоматической подмены источника;
+- отдельный учёт required и optional jobs;
+- прогресс: total/queued/running/succeeded/failed/cancelled;
+- передача AbortSignal активным jobs и запрет запуска очередных jobs после
+  отмены;
+- сводка required/optional failures и общего статуса.
+
+Transport, rate-limit/backoff, pagination, response validation, normalization,
+manifest creation and export remain outside orchestrator and belong to
+exchange adapters / artifact builder. The module does not retry, mutate data,
+merge venues or start network requests itself.
+
+`download-orchestrator.test.mjs` covers concurrency bound, stable ordering,
+required/optional failure semantics, pre-abort, in-flight cancellation,
+progress monotonicity and rejection of mixed-venue/duplicate-ID plans.
+
+**Ограничение:** planner и orchestrator пока существуют как независимые pure
+contracts. Browser loader по-прежнему использует старый последовательный
+Bybit BTCUSDT flow. Реальные Bybit/Binance adapters, orchestrator wiring,
+multi-symbol UI and live multi-symbol requests are not implemented.
