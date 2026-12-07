@@ -25,7 +25,7 @@ test("Bybit plan expands multiple symbols into independent family/interval jobs 
   assert.ok(plan.panels.every(panel => panel.symbols.length === 2));
   assert.ok(plan.panels.every(panel => panel.required_data_types.length === 2));
   assert.equal(plan.jobs.filter(job => job.mode === "events").length, 2);
-  assert.ok(plan.jobs.every(job => job.exchange === "BYBIT"));
+  assert.ok(plan.jobs.every(job => job.exchange === "BYBIT" && job.required));
   assert.ok(plan.jobs.every(job => job.requires_instrument_verification));
   assert.ok(plan.jobs.every(job => job.requested_range.start_ms === startMs
     && job.requested_range.end_exclusive_ms === endMs));
@@ -132,7 +132,7 @@ test("planner rejects duplicate symbols, unselected interval maps and non-candle
   };
   assert.throws(() => buildDownloadPlan({ ...base, symbols: ["BTCUSDT", "BTCUSDT"] }), /unique names/);
   assert.throws(() => buildDownloadPlan({ ...base, intervalsByDataType: { ...base.intervalsByDataType, MARK_PRICE: ["1h"] } }), /unselected data type/);
-  assert.throws(() => buildDownloadPlan({ ...base, requiredDataTypes: ["FUNDING_RATE"] }), /selected candle data type/);
+  assert.throws(() => buildDownloadPlan({ ...base, requiredPanelDataTypes: ["FUNDING_RATE"] }), /selected candle data type/);
 });
 
 test("planner rejects duplicate exchange identifiers after case normalization", () => {
@@ -144,4 +144,24 @@ test("planner rejects duplicate exchange identifiers after case normalization", 
     startMs,
     endMs
   }), /duplicate venue identifiers/);
+});
+
+test("planner marks optional job families without weakening required candle panels", () => {
+  const plan = buildDownloadPlan({
+    exchange: "BYBIT",
+    symbols: ["BTCUSDT"],
+    dataTypes: ["LAST_PRICE", "MARK_PRICE", "OPEN_INTEREST"],
+    intervalsByDataType: {
+      LAST_PRICE: ["15m"],
+      MARK_PRICE: ["15m"],
+      OPEN_INTEREST: ["15m"]
+    },
+    requiredDataTypes: ["LAST_PRICE", "MARK_PRICE"],
+    startMs,
+    endMs
+  });
+  assert.deepEqual(plan.required_data_types, ["LAST_PRICE", "MARK_PRICE"]);
+  assert.deepEqual(plan.required_panel_data_types, ["LAST_PRICE", "MARK_PRICE"]);
+  assert.equal(plan.jobs.find(job => job.data_type === "OPEN_INTEREST").required, false);
+  assert.deepEqual(plan.panels[0].required_data_types, ["LAST_PRICE", "MARK_PRICE"]);
 });
