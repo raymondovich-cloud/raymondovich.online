@@ -60,3 +60,10 @@ the five required legacy datasets are still represented in the archive.
 The headless Chrome smoke test covers the actual page/module path with mocked
 Bybit responses. Neither deterministic test proves live Bybit reachability or
 historical source completeness.
+
+
+Panel range identity is compared by exact UTC instant, not by string formatting.
+Canonical ISO timestamps with or without the optional zero-millisecond suffix
+(e.g. `...T00:00:00Z` and `...T00:00:00.000Z`) are equivalent; timezone
+offset strings are rejected. This matches the manifest builder and legacy
+loader's existing UTC serialization.
