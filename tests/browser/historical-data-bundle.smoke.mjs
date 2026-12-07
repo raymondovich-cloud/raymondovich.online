@@ -143,7 +143,10 @@ try {
           });
           list.reverse();
         } else if (endpoint === "history") {
-          list = [0,1,2].map(index => ({ fundingRateTimestamp: String(start + (index * 8 + 4) * 3600000), fundingRate: index === 1 ? "-0.0001" : "0.0001" })).reverse();
+          list = [0,1,2].map(index => ({ fundingRateTimestamp: String(start + (index * 8 + 4) * 3600000), fundingRate: index === 1 ? "-0.0001" : "0.0001" }))
+            .filter(item => Number(item.fundingRateTimestamp) >= Number(url.searchParams.get("startTime"))
+              && Number(item.fundingRateTimestamp) <= Number(url.searchParams.get("endTime")))
+            .reverse();
         } else if (endpoint === "open-interest" || endpoint === "account-ratio") {
           const step = (url.searchParams.get("intervalTime") || url.searchParams.get("period")) === "15min" ? 900000 : 3600000;
           list = Array.from({ length: day / step }, (_, index) => endpoint === "open-interest"
