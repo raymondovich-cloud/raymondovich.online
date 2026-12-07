@@ -99,11 +99,19 @@ export function buildDownloadPlan({
   });
 
   const candleDefinitions = definitions.filter(item => item.capability.mode === "candles");
-  const required = requiredDataTypes === undefined
-    ? candleDefinitions.map(item => item.dataType)
+  const requiredJobs = requiredDataTypes === undefined
+    ? [...selectedDataTypes]
     : (requiredDataTypes.length === 0 ? [] : uniqueNames(requiredDataTypes, "requiredDataTypes"));
+  for (const dataType of requiredJobs) {
+    if (!selectedDataTypes.includes(dataType)) {
+      throw new TypeError("Required job family must be selected: " + dataType);
+    }
+  }
   const candleTypes = new Set(candleDefinitions.map(item => item.dataType));
-  for (const dataType of required) {
+  const requiredPanels = requiredPanelDataTypes === undefined
+    ? requiredJobs.filter(dataType => candleTypes.has(dataType))
+    : (requiredPanelDataTypes.length === 0 ? [] : uniqueNames(requiredPanelDataTypes, "requiredPanelDataTypes"));
+  for (const dataType of requiredPanels) {
     if (!candleTypes.has(dataType)) {
       throw new TypeError("Required panel family must be a selected candle data type: " + dataType);
     }
@@ -140,6 +148,7 @@ export function buildDownloadPlan({
           mode: capability.mode,
           endpoint: capability.endpoint,
           interval,
+          required: requiredJobs.includes(item.dataType),
           retention,
           requested_range: { ...range },
           requires_instrument_verification: true
@@ -161,7 +170,7 @@ export function buildDownloadPlan({
       symbols: [...selectedSymbols],
       interval,
       step_ms: stepMs,
-      required_data_types: required.filter(dataType =>
+      required_data_types: requiredPanels.filter(dataType =>
         candleDefinitions.some(item => item.dataType === dataType && item.intervals.includes(interval))),
       requested_range: { ...range }
     });
@@ -173,6 +182,8 @@ export function buildDownloadPlan({
     market_type: exchangeDefinition.marketType,
     symbols: selectedSymbols,
     data_types: selectedDataTypes,
+    required_data_types: requiredJobs,
+    required_panel_data_types: requiredPanels,
     requested_range: range,
     as_of_ms: asOfMs,
     jobs,
