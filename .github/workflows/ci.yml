@@ -1,4 +1,4 @@
-# Bundle v2 domain contracts, equal-range panel audit, CSV/ZIP32 export and aggregation regression suites run in frontend-checks.
+# Bundle v2 domain contracts, equal-range panel audit, legacy Bundle integration, CSV/ZIP32 export and aggregation regression suites run in frontend-checks.
 name: Python unit tests and frontend checks
 
 on:
