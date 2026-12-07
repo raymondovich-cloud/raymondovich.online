@@ -17,6 +17,7 @@ import { createZip32, buildLegacyBundleFiles } from "../../domain/trading/market
 import { aggregate15mTo1h } from "../../domain/trading/market-data/aggregation.mjs";
 
 const source = await readFile(new URL("./historical-data-bundle.js", import.meta.url), "utf8");
+const artifactSource = await readFile(new URL("./bundle-artifact.mjs", import.meta.url), "utf8");
 
 function loadFunction(startMarker, endMarker, name, request) {
   const start = source.indexOf(startMarker);
@@ -131,10 +132,12 @@ test("legacy real Bybit Last Price hour regression vector remains exact", () => 
   assert.ok(Math.abs(formerFloatSum - Number("608236520.5593")) > 1e-8);
 });
 
-test("legacy loader delegates hashing and candle alignment to shared domain contracts", () => {
+test("legacy loader delegates artifact assembly and hashing to shared domain contracts", () => {
   assert.match(source, /sha256Hex/);
-  assert.match(source, /compareTimestampGrids/);
-  assert.match(source, /timestamp_alignment_audit/);
+  assert.match(source, /buildLegacyBundleArtifact/);
+  assert.match(artifactSource, /compareTimestampGrids/);
+  assert.match(artifactSource, /timestamp_alignment_audit/);
+  assert.match(artifactSource, /sha256Hex/);
   assert.doesNotMatch(source, /crypto\.subtle\.digest\("SHA-256"/);
   assert.doesNotMatch(source, /csv\.split\("\\r\\n"\)/);
 });
@@ -351,15 +354,17 @@ test("funding rejects malformed rate values in its quality counters", async () =
 });
 
 
-test("legacy Bundle delegates 15m/1h candle panel audits to the tested adapter", () => {
-  assert.match(source, /auditLegacyBundlePanels/);
-  assert.match(source, /const panelAudits=auditLegacyBundlePanels/);
-  assert.match(source, /requiredDataTypes:\["LAST_PRICE","MARK_PRICE"\]/);
+test("legacy Bundle delegates candle panel audits and artifact creation to tested modules", () => {
+  assert.match(source, /buildLegacyBundleArtifact/);
+  assert.match(source, /const artifact=await buildLegacyBundleArtifact/);
+  assert.match(artifactSource, /auditLegacyBundlePanels/);
+  assert.match(artifactSource, /requiredDataTypes: \["LAST_PRICE","MARK_PRICE"\]/);
+  assert.match(artifactSource, /dataset_panel_audits:panelAudits/);
+  assert.match(artifactSource, /funding_coverage:fundingCoverage/);
+  assert.match(artifactSource, /quality_warnings:qualityWarnings/);
+  assert.match(artifactSource, /buildLegacyBundleFiles\(items,snapshots/);
+  assert.match(artifactSource, /createZip32\(bundleFiles/);
   assert.doesNotMatch(source, /eventDataTypes:\["FUNDING_RATE"\]/);
-  assert.match(source, /dataset_panel_audits:panelAudits/);
-  assert.match(source, /panelOptionalFailures=panelAudits\.flatMap/);
-  assert.match(source, /panelRequiredFailures=panelAudits\.flatMap/);
-  assert.match(source, /from "\.\/panel-adapter\.mjs/);
 });
 
 test("legacy Bundle delegates decimal, candle quality and manifest contracts to the shared domain", () => {
@@ -370,8 +375,8 @@ test("legacy Bundle delegates decimal, candle quality and manifest contracts to 
   assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/aggregation\.mjs/);
   assert.match(source, /aggregate15mTo1h\(data\.rows,type,SYMBOL\)/);
   assert.match(source, /const csv=serializeCsv;/);
-  assert.match(source, /buildLegacyBundleFiles\(items,snapshots/);
-  assert.match(source, /createZip32\(bundleFiles\)/);
+  assert.match(artifactSource, /buildLegacyBundleFiles\(items,snapshots/);
+  assert.match(artifactSource, /createZip32\(bundleFiles/);
   assert.doesNotMatch(source, /function zipBundle\(files\)/);
   assert.match(source, /function parseDecimal\(value\)\{return parseDecimalExact\(value\);\}/);
   assert.match(source, /normalizeBybitCandle\(raw/);
@@ -380,5 +385,5 @@ test("legacy Bundle delegates decimal, candle quality and manifest contracts to 
   assert.match(source, /isDecimalInRange\(item\.buyRatio,"0","1"\)/);
   assert.match(source, /isValidFundingRate\(item\.fundingRate\)/);
   assert.match(source, /applyManifestContract\(manifest/);
-  assert.match(source, /buildBundleManifest\(/);
+  assert.match(artifactSource, /buildBundleManifest\(/);
 });
