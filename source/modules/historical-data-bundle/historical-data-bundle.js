@@ -185,8 +185,8 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   exchange:"Bybit",marketType:"linear",optionalFailures,
   retrievedAt:new Date().toISOString()
  });
- const {archive,panelAudits,panelComplete,panelOptionalFailures,fundingCoverage}=artifact;
- const panelRequiredFailures=artifact.panelRequiredFailures;
+ const {archive,panelComplete,panelOptionalFailures,fundingCoverage}=artifact;
+ const alignment=artifact.lastMarkAligned;
  const downloadBundle=document.createElement("button");downloadBundle.type="button";downloadBundle.className="primary";downloadBundle.textContent="Скачать весь Bundle одним ZIP-файлом";downloadBundle.addEventListener("click",()=>saveBinary("BTCUSDT_historical_bundle.zip",archive));$("resultList").prepend(downloadBundle);
  $("results").hidden=false;const panelComplete=panelAudits.every(panel=>panel.complete);
  $("status").textContent="Загружено наборов: "+items.length+". Проверка обязательных Last/Mark панелей 15m и 1h: "+(panelComplete?"пройдена.":"НЕ пройдена.")+" Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+" Funding historical coverage: "+(fundingCoverage.historical_coverage_verified?"VERIFIED.":"NOT VERIFIED.")+((optionalFailures.length+panelOptionalFailures.length)?" Опциональные источники/проверки с замечаниями: "+(optionalFailures.length+panelOptionalFailures.length)+".":"")+" Добавлены текущие снимки Instrument Metadata и Risk Limit (не исторические значения). ZIP и отдельные CSV/Manifest готовы.";
