@@ -11,6 +11,7 @@ test("timestamp grids align only when values and strict ordering match", () => {
   assert.equal(shifted.mismatch_count, 1);
   assert.deepEqual(shifted.mismatch_samples, [{ index: 1, reference_ms: 900000, candidate_ms: 900001 }]);
   assert.equal(compareTimestampGrids([0, 0], [0, 0]).aligned, false);
+  assert.equal(compareTimestampGrids([0, 900000], [0, 900001], { sampleLimit: 0 }).aligned, false);
 });
 
 test("dataset panel compares candle families to a reference and excludes funding", () => {
