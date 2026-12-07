@@ -62,6 +62,20 @@ jobs:
             echo "Privileged credential or server-only admin identity found in browser source."
             exit 1
           fi
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Historical Bundle in headless Chrome with mocked Bybit responses
+        run: |
+          google-chrome --version
+          node tests/browser/historical-data-bundle.smoke.mjs
   unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
