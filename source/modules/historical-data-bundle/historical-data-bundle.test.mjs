@@ -131,6 +131,14 @@ test("legacy real Bybit Last Price hour regression vector remains exact", () => 
   assert.ok(Math.abs(formerFloatSum - Number("608236520.5593")) > 1e-8);
 });
 
+test("legacy loader delegates hashing and candle alignment to shared domain contracts", () => {
+  assert.match(source, /sha256Hex/);
+  assert.match(source, /compareTimestampGrids/);
+  assert.match(source, /timestamp_alignment_audit/);
+  assert.doesNotMatch(source, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.doesNotMatch(source, /csv\.split\("\\r\\n"\)/);
+});
+
 test("Bundle has ZIP-only combined export and no share-link workflow", async () => {
   const html = await readFile(new URL("../../../tools/historical-data-bundle/index.html", import.meta.url), "utf8");
   assert.match(html, /Скачать весь Bundle одним ZIP-файлом|Загрузить полный пакет/);
