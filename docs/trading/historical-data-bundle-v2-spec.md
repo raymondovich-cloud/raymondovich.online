@@ -629,37 +629,38 @@ Planner получает уже валидированные выборы:
 - список символов из пользовательского выбора;
 - типы данных и интервалы по каждому типу;
 - UTC диапазон `[startMs, endMs)`;
-- актуальный снимок доступности инструментов по каждой бирже;
-- время построения плана для применения ограничений retention.
+- время построения плана (`asOfMs`) для применения ограничений retention.
 
-Локальный watchlist из пяти символов задаёт допустимый пользовательский scope, но не доказывает, что символ сейчас существует, торгуется или доступен на конкретном endpoint. Для каждой биржи planner обязан получить подтверждённую metadata availability до постановки исторических задач.
+Текущая реализация planner проверяет только локальный watchlist и catalog capabilities. Она выставляет `requires_instrument_verification=true` на уровне плана и каждой job. До отправки исторических запросов orchestrator/adapter обязан получить актуальный публичный metadata snapshot и подтвердить symbol availability для соответствующей биржи. Планировщик пока не принимает metadata snapshot и не доказывает фактическую доступность инструмента.
 
 ### 21.3 Правила построения задач
 
 1. Проверить непустой полуоткрытый UTC диапазон. Для свечного интервала диапазон должен делиться на duration точно; planner не округляет границы автоматически.
 2. Для каждой пары `exchange × symbol × data_type × interval` вызвать `getDatasetCapability()`.
-3. Unsupported exchange/type/interval не превращать в запрос: вернуть отдельную запись `rejections[]` с кодом и причиной.
+3. Unsupported exchange/type/interval не превращать в запрос. Текущая функция отклоняет некорректный выбор исключением `TypeError`; UI orchestration позднее сможет агрегировать такие причины в `rejections[]`.
 4. Event family создаёт одну задачу на символ и биржу без candle interval. Funding timestamps сохраняются как события.
 5. Snapshot families создают отдельные snapshot jobs без искусственного исторического диапазона.
-6. Учитывать `retentionDays` capability. Если полный requested range недоступен по документированной глубине, planner явно отмечает ограничение и допустимое покрытие; он не меняет requested range молча. В manifest должны остаться исходный диапазон, фактически полученный диапазон и `complete=false`/partial status.
+6. Учитывать `retentionDays` относительно времени планирования `asOfMs`, а не относительно конца пользовательского диапазона. Текущий planner возвращает `earliest_possible_start_ms`, `requested_start_within_window`, `requested_range_overlaps_window` и warning; requested range не обрезается. Orchestrator обязан пометить полученный результат partial/empty, если provider retention не позволяет закрыть весь запрошенный диапазон. Manifest сохраняет исходный диапазон и фактически полученное покрытие.
 7. Выходной порядок стабилен: exchange → symbol → data type → interval. Повторный запуск с теми же входами даёт те же task keys.
 8. Planner не выполняет сеть, не делает retries, не создаёт DOM и не вычисляет финансовые значения.
 
 ### 21.4 Результат planner
 
-Логический контракт результата:
+Текущая реализация `buildDownloadPlan()` возвращает:
 
-- `plan_id` — hash нормализованных входных параметров и версии planner;
-- `requested_range` — исходный `[startMs, endMs)`;
-- `jobs[]` — стабильные task keys, capability mode, endpoint identifier, native interval и ограничения retention;
-- `rejections[]` — неподдерживаемые комбинации и отсутствующие символы;
-- `snapshots[]` — отдельные текущие metadata/risk jobs на каждый символ и биржу.
+- `schema_version`, `exchange`, `market_type`, `symbols`, `data_types`;
+- `requested_range` и единый `as_of_ms`;
+- `jobs[]` со стабильным `job_id`, включающим venue, market type, symbol, data type, interval и точные границы requested range;
+- `panels[]` с требуемыми candle families, symbols и interval;
+- `requires_instrument_verification=true`.
+
+`buildDownloadPlans()` возвращает отдельный план на каждую биржу и использует единый `as_of_ms` для всех планов. Сейчас unsupported combinations отклоняются исключением; `plan_id`/SHA-256 registry, `rejections[]` и отдельные Instrument Metadata/Risk Limit snapshot jobs относятся к следующей orchestration итерации.
 
 Planner не объявляет датасет complete. Это может сделать только quality audit по фактическим ответам адаптера.
 
 ### 21.5 Orchestrator и адаптеры
 
-- `download-planner.mjs`: чистая функция выбора и построения jobs; только catalog и проверенные metadata availability.
+`download-planner.mjs`: чистая функция выбора и построения jobs на основе catalog и локального allowlist; маркирует обязательную проверку инструмента. Metadata preflight выполняется adapter/orchestrator до исторических запросов.
 - `infrastructure/exchanges/bybit-v5-public.mjs`: Bybit-specific transport, endpoint codec, pagination, bounded retries и cancellation.
 - `infrastructure/exchanges/binance-usdm-public.mjs`: отдельный Binance-specific adapter; собственные endpoint params, pagination, rate limits и retention.
 - `download-orchestrator.mjs`: очередь jobs, прогресс, состояния `queued/downloading/validating/ready/partial/failed/cancelled`, AbortController и изоляция ошибок.
@@ -685,9 +686,9 @@ Funding/event coverage проверяется отдельным механиз�
 
 - deterministic task keys and order;
 - all five symbols × one/two venues;
-- unknown/unsupported symbol and unavailable instrument metadata;
+- unknown symbol outside watchlist; metadata preflight rejection is tested with the exchange adapter/orchestrator;
 - unsupported Bybit OI/Long-Short 2h;
-- Binance 30-day retention boundary and requested-range preservation;
+- Binance 30-day retention measured from `asOfMs`, including fully outside/partially overlapping windows, without requested-range mutation;
 - event family has `interval=null`;
 - snapshot jobs remain separate from historical datasets;
 - duplicate input selections do not duplicate jobs;
@@ -715,8 +716,8 @@ Funding/event coverage проверяется отдельным механиз�
 - event/snapshot families не получают искусственный candle interval;
 - интервалы проверяются по capability конкретной биржи и семейства;
 - свечные UTC-границы обязаны совпадать с границами выбранного интервала;
-- retention (например, Binance OI history 30 дней) отражается как warning и
-  не приводит к незаметному обрезанию диапазона;
+- retention (например, Binance OI history 30 дней) измеряется от `asOfMs`,
+  отражается как warning/overlap metadata и не приводит к незаметному обрезанию диапазона;
 - watchlist подтверждает только локальный allowlist. Каждый adapter обязан
   отдельно проверить наличие символа через текущий публичный metadata endpoint.
 
