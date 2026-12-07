@@ -21,29 +21,27 @@ export function compareTimestampGrids(reference, candidate, { sampleLimit = 20 }
   const candidateOrdered = strictlyIncreasing(candidate);
   const mismatches = [];
   const length = Math.max(reference.length, candidate.length);
+  let mismatchCount = 0;
   for (let index = 0; index < length; index += 1) {
-    if (reference[index] !== candidate[index] && mismatches.length < sampleLimit) {
-      mismatches.push({
-        index,
-        reference_ms: reference[index] ?? null,
-        candidate_ms: candidate[index] ?? null
-      });
+    if (reference[index] !== candidate[index]) {
+      mismatchCount += 1;
+      if (mismatches.length < sampleLimit) {
+        mismatches.push({
+          index,
+          reference_ms: reference[index] ?? null,
+          candidate_ms: candidate[index] ?? null
+        });
+      }
     }
   }
   return {
     aligned: referenceOrdered && candidateOrdered && reference.length === candidate.length
-      && mismatches.length === 0,
+      && mismatchCount === 0,
     reference_count: reference.length,
     candidate_count: candidate.length,
     reference_strictly_increasing: referenceOrdered,
     candidate_strictly_increasing: candidateOrdered,
-    mismatch_count: (() => {
-      let count = 0;
-      for (let index = 0; index < length; index += 1) {
-        if (reference[index] !== candidate[index]) count += 1;
-      }
-      return count;
-    })(),
+    mismatch_count: mismatchCount,
     mismatch_samples: mismatches
   };
 }
