@@ -609,7 +609,7 @@ CORS или полноту исторических данных.
 
 ## 22. Multi-symbol orchestration contract — подготовка до реализации
 
-**Статус:** контракт проектирования; planner и orchestrator ещё не реализованы. Этот раздел не расширяет текущий legacy Bundle и не означает подтверждённую доступность API.
+**Статус:** контракт проектирования. Pure planner и queue/cancellation orchestrator уже выделены и покрыты unit tests; exchange adapters и подключение к legacy Bundle/UI ещё не реализованы. Этот раздел не означает подтверждённую доступность API.
 
 ### 22.1 Единица задания и идентичность
 
@@ -639,7 +639,7 @@ Planner получает уже валидированные выборы:
 2. Для каждой пары `exchange × symbol × data_type × interval` вызвать `getDatasetCapability()`.
 3. Unsupported exchange/type/interval не превращать в запрос. Текущая функция отклоняет некорректный выбор исключением `TypeError`; UI orchestration позднее сможет агрегировать такие причины в `rejections[]`.
 4. Event family создаёт одну задачу на символ и биржу без candle interval. Funding timestamps сохраняются как события.
-5. Snapshot families создают отдельные snapshot jobs без искусственного исторического диапазона.
+5. Catalog snapshot families создают отдельные snapshot jobs без искусственного исторического диапазона. Instrument Metadata и Risk Limit preflight snapshots остаются отдельным обязательным шагом adapter/orchestrator и пока не представлены как planner data types.
 6. Учитывать `retentionDays` относительно времени планирования `asOfMs`, а не относительно конца пользовательского диапазона. Текущий planner возвращает `earliest_possible_start_ms`, `requested_start_within_window`, `requested_range_overlaps_window` и warning; requested range не обрезается. Orchestrator обязан пометить полученный результат partial/empty, если provider retention не позволяет закрыть весь запрошенный диапазон. Manifest сохраняет исходный диапазон и фактически полученное покрытие.
 7. Выходной порядок стабилен: exchange → symbol → data type → interval. Повторный запуск с теми же входами даёт те же task keys.
 8. Planner не выполняет сеть, не делает retries, не создаёт DOM и не вычисляет финансовые значения.
@@ -650,9 +650,9 @@ Planner получает уже валидированные выборы:
 
 - `schema_version`, `exchange`, `market_type`, `symbols`, `data_types`;
 - `requested_range` и единый `as_of_ms`;
-- `jobs[]` со стабильным `job_id`, включающим venue, market type, symbol, data type, interval и точные границы requested range;
+- `jobs[]` со стабильным `job_id`, включающим venue, market type, symbol, data type, interval и точные границы requested range; каждая job содержит boolean `required`;
 - `panels[]` с требуемыми candle families, symbols и interval;
-- `requires_instrument_verification=true`.
+- `requires_instrument_verification=true` на уровне плана и каждой job.
 
 `buildDownloadPlans()` возвращает отдельный план на каждую биржу и использует единый `as_of_ms` для всех планов. Сейчас unsupported combinations отклоняются исключением; `plan_id`/SHA-256 registry, `rejections[]` и отдельные Instrument Metadata/Risk Limit snapshot jobs относятся к следующей orchestration итерации.
 
@@ -663,7 +663,7 @@ Planner не объявляет датасет complete. Это может сд�
 `download-planner.mjs`: чистая функция выбора и построения jobs на основе catalog и локального allowlist; маркирует обязательную проверку инструмента. Metadata preflight выполняется adapter/orchestrator до исторических запросов.
 - `infrastructure/exchanges/bybit-v5-public.mjs`: Bybit-specific transport, endpoint codec, pagination, bounded retries и cancellation.
 - `infrastructure/exchanges/binance-usdm-public.mjs`: отдельный Binance-specific adapter; собственные endpoint params, pagination, rate limits и retention.
-- `download-orchestrator.mjs`: очередь jobs, прогресс, состояния `queued/downloading/validating/ready/partial/failed/cancelled`, AbortController и изоляция ошибок.
+`download-orchestrator.mjs`: уже реализованная чистая очередь одного venue plan, progress snapshots, shared AbortSignal cancellation и независимые job outcomes. Текущие состояния: `queued/running/succeeded/failed/cancelled`; required failures блокируют `complete`, optional failures возвращаются отдельно. Default concurrency = 1; допустимое значение конфигурации 1–16, но увеличивать его можно только после проверки provider rate limits. Adapter callback отвечает за transport, pagination, pacing, retries и нормализацию.
 - `bundle-artifact.mjs`: уже выделенная сборка manifest/ZIP после нормализации; её контракт сохраняется, но вход будет расширен до нескольких symbols/venues после отдельных тестов.
 - UI только отображает plan и job results. Клиент не подменяет capability/quality проверки.
 
@@ -693,9 +693,9 @@ Funding/event coverage проверяется отдельным механиз�
 - snapshot jobs remain separate from historical datasets;
 - duplicate input selections do not duplicate jobs;
 - malformed/unaligned UTC ranges rejected without rounding;
-- cancellation stops queued jobs and aborts in-flight fetches;
+- cancellation stops queued jobs and forwards AbortSignal to in-flight adapter work;
 - one job failure does not erase ready results for other symbols/venues;
-- per-venue pacing and bounded retry policy;
+- per-venue pacing and bounded retry policy in each adapter;
 - equal-range panel is computed independently per venue and interval.
 
 **Порядок реализации:** сначала Bybit adapter contract tests и bounded short samples по пяти symbols; затем pure planner; затем queue/orchestrator; только после этого Binance adapter и динамический UI. Не запускать многолетнюю массовую выгрузку до проверки коротких реальных выборок и полного quality audit.
@@ -760,3 +760,29 @@ progress monotonicity and rejection of mixed-venue/duplicate-ID plans.
 contracts. Browser loader по-прежнему использует старый последовательный
 Bybit BTCUSDT flow. Реальные Bybit/Binance adapters, orchestrator wiring,
 multi-symbol UI and live multi-symbol requests are not implemented.
+
+
+## 24. Первый pure download orchestrator (2026-12-07)
+
+Добавлен `source/modules/historical-data-bundle/download-orchestrator.mjs`.
+`executeDownloadPlan()` принимает один exchange-isolated plan и injected
+`executeJob(job, { signal })` callback. Orchestrator не знает URL/API payloads,
+не выполняет retries и не нормализует биржевые ответы.
+
+Реализованы:
+- проверка целостности plan/job IDs и принадлежности всех jobs одному venue;
+- bounded concurrency с default 1 и допустимым конфигурируемым пределом 16;
+- отдельный результат каждой job без потери успешных datasets при соседнем failure;
+- разделение required и optional failures;
+- общий AbortSignal, отмена queued jobs и передача signal активным adapter jobs;
+- progress snapshots с total/completed/queued/running/succeeded/failed/cancelled.
+
+Planner теперь выставляет `required=true` для candle jobs, входящих в
+`requiredDataTypes`; event/series/snapshot jobs остаются optional, если позже не
+будет введён отдельный тип обязательных event contracts. Planner и orchestrator
+связаны отдельным integration test.
+
+**Ограничения:** orchestrator пока не подключён к реальным Bybit/Binance adapters,
+не управляет provider-specific request pacing самостоятельно и не запускается из
+UI. `concurrency=1` — безопасный default, но даже при нём adapter обязан
+соблюдать интервалы запросов на страницах и внутри одной job.
