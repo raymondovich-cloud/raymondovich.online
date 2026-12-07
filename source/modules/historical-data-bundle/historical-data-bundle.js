@@ -1,6 +1,13 @@
 /* Version: 1.3.2 */
 /* Updated: 2026-12-07 */
 import { MARKET_DATA_CATALOG } from "../../domain/trading/market-data/catalog.js?v=1.0.1";
+import {
+ parseDecimal as parseDecimalExact,
+ decimalCompare as decimalCompareExact,
+ decimalSum as decimalSumExact,
+ decimalEqual as decimalEqualExact,
+ isDecimalString as isDecimalStringExact
+} from "../../domain/trading/market-data/decimal.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
@@ -96,27 +103,11 @@ async function loadCurrentSnapshots(onStatus){
  if(!riskRows.length||riskRows.some(row=>row.symbol!==SYMBOL))throw Error("Bybit не вернул корректные Risk Limit tiers для "+SYMBOL);
  return {instrumentMetadata,riskLimit};
 }
-function parseDecimal(value){
- const text=String(value);
- const match=/^([+-]?)(\d+)(?:\.(\d+))?$/.exec(text);
- if(!match)throw Error("Некорректное десятичное значение: "+text);
- const fraction=match[3]||"",digits=match[2]+fraction,sign=match[1]==="-"?"-":"";
- return {coefficient:BigInt(sign+digits),scale:fraction.length};
-}
-function decimalCompare(left,right){
- const a=parseDecimal(left),b=parseDecimal(right),scale=Math.max(a.scale,b.scale),factorA=10n**BigInt(scale-a.scale),factorB=10n**BigInt(scale-b.scale);
- const x=a.coefficient*factorA,y=b.coefficient*factorB;return x<y?-1:x>y?1:0;
-}
-function decimalSum(values){
- if(!values.length)return "0";
- const parsed=values.map(parseDecimal),scale=Math.max(...parsed.map(x=>x.scale)),factor=x=>10n**BigInt(scale-x.scale);
- const total=parsed.reduce((sum,x)=>sum+x.coefficient*factor(x),0n),negative=total<0n,absolute=(negative?-total:total).toString().padStart(scale+1,"0");
- if(scale===0)return (negative?"-":"")+absolute;
- const integer=absolute.slice(0,-scale),fraction=absolute.slice(-scale).replace(/0+$/,"");
- return (negative?"-":"")+integer+(fraction?"."+fraction:"");
-}
-function decimalEqual(left,right){return decimalCompare(left,right)===0;}
-function isDecimalString(value){try{parseDecimal(value);return true;}catch{return false;}}
+function parseDecimal(value){return parseDecimalExact(value);}
+function decimalCompare(left,right){return decimalCompareExact(left,right);}
+function decimalSum(values){return decimalSumExact(values);}
+function decimalEqual(left,right){return decimalEqualExact(left,right);}
+function isDecimalString(value){return isDecimalStringExact(value);}
 
 async function candles(type,frame,datasetStart,datasetEnd,onPage){
  const endpoint=type==="MARK_PRICE"?"mark-price-kline":type==="INDEX_PRICE"?"index-price-kline":type==="PREMIUM_INDEX_PRICE"?"premium-index-price-kline":"kline",map=new Map();let cursor=datasetEnd-1,previous=null,pages=0,dupes=0,out=0;
