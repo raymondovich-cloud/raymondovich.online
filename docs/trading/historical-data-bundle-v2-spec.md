@@ -313,53 +313,23 @@ Bundle manifest должен включать выбранные парамет�
 - `source/modules/market-data-downloader/`, `source/modules/mark-price-downloader/`, `tools/market-data-downloader/`, `tools/mark-price-downloader/` и их CSS удалять только после проверки всех импортов, маршрутов, ссылок, тестов и cache keys. Не удалять в рамках проектирования.
 - `index.html`: удалить загрузку старых CSS только после удаления старых экранов и подтверждения регрессий.
 
-### Предлагаемое разделение новых модулей
+### Уже выделенные модули
 
-Рекомендуемая граница без фреймворка и сборщика:
+- `source/domain/trading/market-data/catalog.js` — capability metadata и native intervals.
+- `decimal.mjs`, `quality.mjs`, `manifest.mjs`, `export.mjs`, `aggregation.mjs`, `sha256.mjs`, `consistency.mjs`, `panel.mjs` — чистые domain contracts без DOM и network.
+- `source/modules/historical-data-bundle/panel-adapter.mjs` — адаптация legacy item contract к candle panel audit.
+- `source/modules/historical-data-bundle/bundle-artifact.mjs` — manifest, quality diagnostics, exact SHA-256 index и ZIP32 assembly без DOM/network.
+- `historical-data-bundle.js` — текущий Bybit BTCUSDT transport/pagination и UI composition; он ещё не является тонкой UI-only оболочкой.
 
-- `source/domain/trading/market-data/catalog.js` — типы данных, интервалы и capability metadata;
-- `source/domain/trading/market-data/normalization.js` — общие чистые нормализаторы/валидаторы;
-- `source/domain/trading/market-data/manifest.js` — manifest contract;
-- `source/infrastructure/exchanges/bybit-v5-public.js` — Bybit transport/pagination;
-- `source/infrastructure/exchanges/binance-usdm-public.js` — Binance transport/pagination;
-- `source/modules/historical-data-bundle/download-planner.js` — построение списка задач;
-- `source/modules/historical-data-bundle/download-orchestrator.js` — очередь, прогресс, отмена;
-- `source/modules/historical-data-bundle/bundle-exporter.js` — CSV/ZIP;
-- `source/modules/historical-data-bundle/historical-data-bundle.js` — DOM/UI composition only.
+### Следующие границы после bounded adapter validation
 
-Это целевая карта, не перечень уже существующих файлов. Новые файлы создавать постепенно, при каждом шаге добавляя тесты. Не создавать общий универсальный HTTP-клиент, пока реальные контракты двух адаптеров не показывают повторяемую потребность.
+- `source/infrastructure/exchanges/bybit-v5-public.mjs` — Bybit-specific transport, endpoint codec и pagination.
+- `source/infrastructure/exchanges/binance-usdm-public.mjs` — отдельный Binance-specific adapter.
+- `source/modules/historical-data-bundle/download-planner.mjs` — чистое построение стабильного списка задач из выбора пользователя и подтверждённой symbol availability.
+- `source/modules/historical-data-bundle/download-orchestrator.mjs` — очередь, pacing, bounded retries, cancellation, progress и per-dataset result state.
+- `historical-data-bundle.js` — после миграции останется DOM/UI composition.
 
-## 10.1 Выделенные SHA-256 и межсерийные проверки
-
-Реализованы дополнительные чистые доменные контракты:
-
-- `sha256.mjs` вычисляет SHA-256 через Web Crypto по точным UTF-8 байтам строки или переданному `Uint8Array`. Никакой нормализации BOM, CRLF или содержимого перед хэшированием нет. Вызывающая сторона обязана передавать окончательные байты экспортируемого файла.
-- `consistency.mjs` сравнивает временные сетки свечных наборов по `timestamp_ms`, проверяет строгую монотонность, длину и позиционное совпадение; возвращает количество и ограниченную выборку расхождений.
-- Funding/event streams не допускаются в сравнение свечных сеток: для них нет общей фиксированной временной сетки.
-- Legacy Bundle использует общий SHA-256 helper для CSV, snapshots и файлов ZIP manifest. Last/Mark/Index/Premium 15m alignment больше не извлекается повторным разбором CSV; проверка работает по нормализованным `rows[].timestamp_ms`.
-- Подробная диагностика выравнивания записывается в `timestamp_alignment_audit` общего manifest. Она не исправляет данные и не меняет полноту набора.
-
-Новые тесты фиксируют SHA-256 known-answer vector, чувствительность к BOM/CRLF, некорректный ввод, выравнивание/расхождения сеток, нестрогую монотонность и исключение Funding. Это не является multi-symbol panel audit: контракт равнопериодной панели реализован в `panel.mjs`, но пока не подключён к legacy UI и multi-symbol orchestration.
-
-## 10.2 Равнопериодная проверка панели датасетов
-
-Добавлен чистый контракт `panel.mjs` — `auditDatasetPanel()`. Он вызывается отдельно для одной биржи и одного свечного интервала; смешивание Bybit и Binance в одной панели не допускается.
-
-Входной scope фиксирует биржу, market type, список символов, полуоткрытый UTC-период `[startMs, endMs)`, интервал/шаг, обязательные семейства и список событийных семейств. Для каждой комбинации symbol × required family требуется ровно один датасет.
-
-Проверки:
-- одинаковые `exchange`, `market_type`, `requested_start`, `requested_end` и ожидаемый interval;
-- наличие каждой обязательной комбинации symbol/family; дубли ключей не принимаются;
-- свечные ряды проверяются по полной UTC-сетке без заполнения: missing, duplicates, invalid/out-of-range timestamps, строгая монотонность и соответствие счётчиков manifest;
-- свечные timestamp grids сравниваются между всеми выбранными символами отдельно для каждого обязательного семейства;
-- рассчитывается точное пересечение фактических timestamp всех обязательных свечных датасетов; пропуски отражаются отдельными непрерывными сегментами, без ложного envelope-покрытия; фиксируется, покрывает ли пересечение весь запрошенный диапазон;
-- `manifest.row_count` и `quality.received` сверяются с фактическим количеством строк; необязательные дубли остаются в `optional_failures` и не блокируют обязательную панель;
-- ошибки optional-наборов перечисляются отдельно и не делают обязательную панель неполной.
-
-Funding и другие event streams не приводятся к свечной сетке. Общий `auditDatasetPanel()` умеет отдельно проверять event family, но legacy adapter намеренно не передаёт Funding в свечные панели. Funding остаётся отдельным event dataset; его manifest сохраняет `quality.complete=false`, пока нет исторического доказательства расписания и полного покрытия. Integrity полученных событий (timestamp, монотонность, дубли, валидность ставки) не доказывает полноту. При последующем включении Funding в обязательную панель понадобится явный evidence object с подтверждением исторического расписания, полного диапазона и метода подтверждения; пустой event stream не проходит. Текущий snapshot Funding interval не является историческим доказательством. Сам helper проверяет структуру evidence object, но не удостоверяет подлинность источника: источник и метод должны быть проверены вызывающим исследовательским процессом.
-
-Новые тесты покрывают полную панель, отсутствующие комбинации, разные границы периода, пропуски/дубли, точное пересечение timestamp-сегментов, сверку row counts, расхождения сеток символов, изоляцию optional-ошибок и Funding без подтверждения покрытия. Контракт подключён к legacy Bybit BTCUSDT Bundle через `source/modules/historical-data-bundle/panel-adapter.mjs`: адаптер выбирает только свечные datasets по нормализованному `manifest.interval`, строит отдельные панели 15m и 1h, требует Last/Mark и сохраняет optional Index/Premium отдельно. Event datasets с `interval: null` исключены из свечных панелей. Funding остаётся отдельным dataset с `quality.complete=false`, а не получает ложный статус полноты от candle audit. Legacy Bundle добавляет в общий manifest отдельный `funding_coverage` и `quality_warnings`; пользовательский статус явно показывает `Funding historical coverage: NOT VERIFIED`. Только отдельное подтверждённое историческое evidence может изменить этот статус. Адаптер и предупреждение Funding покрыты отдельными unit tests и включены в CI. Вызов выполняется по одному символу; это не реализация multi-symbol orchestration.
-
+Это целевая карта, не перечень уже реализованных адаптеров/planner/orchestrator. Сначала проверяются отдельные provider contracts и короткие реальные выборки. Не создавать общий универсальный HTTP-клиент, пока реальные контракты двух адаптеров не показывают повторяемую потребность.
 ## 11. План реализации после утверждения спецификации
 
 1. **Inventory / contract freeze:** проверить текущие импорты, маршруты, cache keys, CSS, Worker/share contracts и текущие тесты. Зафиксировать API capability matrix по каждому endpoint.
