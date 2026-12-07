@@ -144,6 +144,7 @@ export function auditDatasetPanel({
       const eventRowsInRange = timestampsValid
         && timestamps.every(value => value >= startMs && value < endMs);
       if (!eventRowsInRange) reasons.push("event_timestamp_outside_range");
+      if (dataset.rows.length === 0) reasons.push("event_stream_empty");
       if (quality?.integrity_valid !== true) reasons.push("event_integrity_not_verified");
       if (!evidenceValid) reasons.push("event_historical_coverage_unverified");
       coverage = {
@@ -173,7 +174,7 @@ export function auditDatasetPanel({
             end_exclusive_ms: timestamps[timestamps.length - 1] + stepMs,
             complete: grid.complete
           };
-          candleCoverage.push(coverage);
+          if (requiredKeys.has(key)) candleCoverage.push(coverage);
         } else {
           coverage = { kind: "candle", start_ms: null, end_exclusive_ms: null, complete: false };
         }
