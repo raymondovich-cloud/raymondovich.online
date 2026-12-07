@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { auditLegacyBundlePanels } from "./panel-adapter.mjs";
+import { auditLegacyBundlePanels, summarizeFundingCoverage } from "./panel-adapter.mjs";
 
 const startMs = Date.parse("2026-01-01T00:00:00.000Z");
 const endMs = startMs + 3600000;
@@ -83,4 +83,28 @@ test("legacy adapter rejects malformed frame configuration", () => {
   };
   assert.throws(() => auditLegacyBundlePanels({ ...base, frames: [] }), /non-empty/);
   assert.throws(() => auditLegacyBundlePanels({ ...base, frames: [{ name: "15m", ms: 0 }] }), /positive/);
+});
+
+test("Funding integrity never implies historical coverage without explicit evidence", () => {
+  const item = {
+    rows: [{ timestamp_ms: startMs + 100 }],
+    manifest: { quality: { complete: false, integrity_valid: true } }
+  };
+  assert.deepEqual(summarizeFundingCoverage(item), {
+    status: "unverified",
+    event_count: 1,
+    integrity_valid: true,
+    historical_coverage_verified: false,
+    reason: "funding_historical_coverage_unverified"
+  });
+});
+
+test("Funding coverage summary distinguishes missing and empty event datasets", () => {
+  assert.equal(summarizeFundingCoverage(null).status, "missing");
+  const empty = {
+    rows: [],
+    manifest: { quality: { complete: false, integrity_valid: true } }
+  };
+  assert.equal(summarizeFundingCoverage(empty).event_count, 0);
+  assert.equal(summarizeFundingCoverage(empty).status, "unverified");
 });
