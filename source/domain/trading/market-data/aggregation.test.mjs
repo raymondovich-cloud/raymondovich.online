@@ -18,7 +18,7 @@ test("15m to 1h aggregation preserves exact OHLCV and timestamp semantics", () =
   const result = aggregate15mTo1h(baseRows, "LAST_PRICE", "BTCUSDT");
   assert.equal(result.length, 1);
   assert.equal(result[0].timestamp_ms, hour);
-  assert.equal(result[0].timestamp, "2026-11-29T13:00:00.000Z");
+  assert.equal(result[0].timestamp, "2026-11-29T13:00:00Z");
   assert.equal(result[0].open, "58930.6");
   assert.equal(result[0].high, "60091.1");
   assert.equal(result[0].low, "58824");
