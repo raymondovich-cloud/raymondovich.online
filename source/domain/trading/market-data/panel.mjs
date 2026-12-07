@@ -18,6 +18,17 @@ function countIsValid(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
+function utcTimestampMs(value) {
+  if (typeof value !== "string"
+    || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) {
+    return null;
+  }
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return null;
+  const canonical = new Date(parsed).toISOString();
+  return canonical === value || canonical.replace(".000Z", "Z") === value ? parsed : null;
+}
+
 function datasetKey(symbol, dataType, interval) {
   return [symbol, dataType, interval ?? "event"].join("/");
 }
@@ -67,8 +78,6 @@ export function auditDatasetPanel({
   }
   if (!Array.isArray(datasets)) throw new TypeError("datasets must be an array");
 
-  const expectedStart = new Date(startMs).toISOString();
-  const expectedEnd = new Date(endMs).toISOString();
   const eventTypes = new Set(eventDataTypes);
   const requiredKeys = new Set();
   for (const symbol of symbols) {
@@ -104,7 +113,8 @@ export function auditDatasetPanel({
     if (!symbols.includes(symbol)) reasons.push("symbol_outside_panel");
     if (manifest.exchange !== exchange) reasons.push("exchange_mismatch");
     if (manifest.market_type !== marketType) reasons.push("market_type_mismatch");
-    if (manifest.requested_start !== expectedStart || manifest.requested_end !== expectedEnd) {
+    if (utcTimestampMs(manifest.requested_start) !== startMs
+      || utcTimestampMs(manifest.requested_end) !== endMs) {
       reasons.push("requested_range_mismatch");
     }
     if (isEvent ? datasetInterval !== null : datasetInterval !== interval) {
