@@ -18,6 +18,17 @@ function countIsValid(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
+function utcTimestampMatches(value, expectedMs) {
+  if (typeof value !== "string"
+    || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$/.test(value)) {
+    return false;
+  }
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed) || parsed !== expectedMs) return false;
+  const canonical = new Date(parsed).toISOString();
+  return value === canonical || value === canonical.replace(".000Z", "Z");
+}
+
 function utcTimestampMs(value) {
   if (typeof value !== "string"
     || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) {
