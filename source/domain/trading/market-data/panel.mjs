@@ -31,7 +31,7 @@ function utcTimestampMatches(value, expectedMs) {
 
 function utcTimestampMs(value) {
   if (typeof value !== "string"
-    || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) {
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) {
     return null;
   }
   const parsed = Date.parse(value);
@@ -39,7 +39,6 @@ function utcTimestampMs(value) {
   const canonical = new Date(parsed).toISOString();
   return canonical === value || canonical.replace(".000Z", "Z") === value ? parsed : null;
 }
-
 function datasetKey(symbol, dataType, interval) {
   return [symbol, dataType, interval ?? "event"].join("/");
 }
