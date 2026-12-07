@@ -90,3 +90,22 @@ intervals, range alignment and invalid selection combinations.
 This is a pure planning contract only. The current browser loader remains
 Bybit BTCUSDT-only; adapters, bounded queue/cancellation, progress aggregation,
 and UI integration are not implemented.
+
+
+## Bounded download orchestration contract
+
+`source/modules/historical-data-bundle/download-orchestrator.mjs` executes one
+venue-isolated plan through an injected job adapter. It provides bounded
+concurrency, stable result ordering, per-job success/failure/cancellation,
+required-versus-optional failure summaries and progress snapshots. It passes
+an `AbortSignal` to active adapters and does not launch queued jobs after
+cancellation. Transport, retries, pagination and normalization remain adapter
+responsibilities.
+
+`download-orchestrator.test.mjs` verifies concurrency limits, stable ordering,
+required/optional failure semantics, pre-abort and in-flight cancellation,
+progress monotonicity and plan identity validation.
+
+The planner and orchestrator are not connected to the legacy BTCUSDT page yet.
+No exchange adapter, UI queue controls or real multi-symbol downloads have been
+introduced.
