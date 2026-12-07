@@ -27,7 +27,7 @@ function hash(bytes) {
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-    const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+    const relative = pathname.endsWith("/") ? pathname.replace(/^\/+/, "") + "index.html" : pathname.replace(/^\/+/, "");
     const filename = path.resolve(root, relative);
     if (!filename.startsWith(root + path.sep)) {
       response.writeHead(403).end("Forbidden");
@@ -160,11 +160,13 @@ try {
   await send("Page.navigate", { url: baseUrl + "/tools/historical-data-bundle/" });
 
   const deadline = Date.now() + 15000;
+  let pageReady = false;
   while (Date.now() < deadline) {
-    const ready = await evaluate("Boolean(document.getElementById('start') && document.getElementById('startDate'))");
-    if (ready) break;
+    pageReady = await evaluate("Boolean(document.getElementById('start') && document.getElementById('startDate') && document.getElementById('endDate'))");
+    if (pageReady) break;
     await new Promise(resolve => setTimeout(resolve, 100));
   }
+  assert.ok(pageReady, "Historical Bundle page and date inputs loaded");
   const clickResult = await evaluate(`(() => {
     try {
       const start = document.getElementById("startDate");
