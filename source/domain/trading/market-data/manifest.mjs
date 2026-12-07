@@ -20,7 +20,7 @@ export function buildDatasetManifest(input) {
   const retrievedAt = requireString(input.retrievedAt, "retrievedAt");
   const csvSha256 = requireString(input.csvSha256, "csvSha256");
   if (!/^[a-f0-9]{64}$/i.test(csvSha256)) throw new TypeError("csvSha256 must be a SHA-256 hex digest");
-  const utcIso = value => /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)
+  const utcIso = value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)
     && Number.isFinite(Date.parse(value));
   if (!utcIso(start) || !utcIso(end) || Date.parse(start) >= Date.parse(end)) {
     throw new TypeError("Manifest range must be a valid non-empty ISO-8601 UTC range");
