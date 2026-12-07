@@ -32,9 +32,9 @@ function requireIntervals(intervalsByDataType, dataType, mode) {
   return uniqueNames(intervals, "intervalsByDataType." + dataType);
 }
 
-function retentionInfo(retentionDays, range) {
+function retentionInfo(retentionDays, range, asOfMs) {
   if (retentionDays === null || retentionDays === undefined) return null;
-  const earliestPossibleStartMs = Math.max(0, range.end_exclusive_ms - retentionDays * DAY_MS);
+  const earliestPossibleStartMs = Math.max(0, asOfMs - retentionDays * DAY_MS);
   return {
     days: retentionDays,
     earliest_possible_start_ms: earliestPossibleStartMs,
@@ -59,14 +59,18 @@ export function buildDownloadPlan({
   startMs,
   endMs,
   requiredDataTypes,
-  catalog = MARKET_DATA_CATALOG
+  asOfMs = Date.now()
 }) {
+  const catalog = MARKET_DATA_CATALOG;
   const exchangeId = String(exchange ?? "").toUpperCase();
   const exchangeDefinition = catalog.exchanges?.[exchangeId];
   if (!exchangeDefinition) throw new TypeError("Unsupported exchange: " + exchange);
   const selectedSymbols = uniqueNames(symbols, "symbols");
   const selectedDataTypes = uniqueNames(dataTypes, "dataTypes");
   const range = validateRange(startMs, endMs);
+  if (!Number.isSafeInteger(asOfMs) || asOfMs < 0 || asOfMs > 8640000000000000) {
+    throw new TypeError("asOfMs must be a non-negative UTC millisecond timestamp");
+  }
 
   if (!intervalsByDataType || typeof intervalsByDataType !== "object" || Array.isArray(intervalsByDataType)) {
     throw new TypeError("intervalsByDataType must be an object");
@@ -123,9 +127,10 @@ export function buildDownloadPlan({
           || range.start_ms % duration !== 0 || range.end_exclusive_ms % duration !== 0)) {
           throw new TypeError("Requested UTC range is not aligned to " + interval + " boundaries");
         }
-        const retention = retentionInfo(capability.retentionDays, range);
+        const retention = retentionInfo(capability.retentionDays, range, asOfMs);
         jobs.push({
-          job_id: [exchangeId, symbol, item.dataType, interval ?? "event"].join("/"),
+          job_id: [exchangeId, exchangeDefinition.marketType, symbol, item.dataType,
+            interval ?? "event", range.start_ms, range.end_exclusive_ms].join("/"),
           exchange: exchangeId,
           exchange_name: exchangeDefinition.name,
           market_type: exchangeDefinition.marketType,
@@ -169,6 +174,7 @@ export function buildDownloadPlan({
     symbols: selectedSymbols,
     data_types: selectedDataTypes,
     requested_range: range,
+    as_of_ms: asOfMs,
     jobs,
     panels,
     job_count: jobs.length,
