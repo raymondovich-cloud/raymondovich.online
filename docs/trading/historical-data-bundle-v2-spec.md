@@ -1,6 +1,6 @@
 # Historical Data Bundle v2 — техническая спецификация
 
-**Статус:** спецификация утверждена; доменный каталог и первые чистые контракты decimal/quality/manifest реализованы; частичная интеграция в текущий Bybit BTCUSDT загрузчик выполнена для Decimal, нормализации свечей, аудита сетки и Manifest; UI v2, Binance adapters и multi-symbol orchestration не реализованы  
+**Статус:** спецификация утверждена; доменный каталог и чистые контракты decimal/quality/manifest/export реализованы; legacy Bybit BTCUSDT загрузчик использует общие Decimal, quality, manifest, CSV и ZIP32 функции; UI v2, Binance adapters и multi-symbol orchestration не реализованы  
 **Версия спецификации:** 0.1.0  
 **Дата сверки API-контрактов:** 2026-12-07  
 **Целевой экран:** `/#historical-data-bundle`  
@@ -515,4 +515,4 @@ Funding — event stream без фиксированной candle grid. Отсу
 
 Добавлен `export.test.mjs` с проверками CSV, ZIP local/central directory, UTF-8 имён, обязательных файлов Bundle и отказа на unsafe/duplicate ZIP entries. CI дополнен syntax check и запуском этого теста.
 
-**Ограничения:** ZIP остаётся без сжатия и без ZIP64; лимиты размера и памяти браузера остаются существенными. Этот шаг не делает пакетный multi-symbol export готовым и не меняет формат CSV/папок текущего Bundle. До полного CI на актуальном commit совместимость считается проверенной тестами, но не подтверждённой CI.
+**Ограничения:** ZIP остаётся без сжатия и без ZIP64; лимиты размера и памяти браузера остаются существенными. Этот шаг не делает пакетный multi-symbol export готовым и не меняет формат CSV/папок текущего Bundle. Полный CI run `47813987727` завершился `success` на commit `9afda28628586e8741cc58b2554469dad7960eb4`: Python unit tests, frontend syntax/security checks, catalog/core/export/legacy Bundle regression suites и navigation tests прошли. CI не проверяет фактические сетевые запросы к биржам и поведение на реальных объёмах памяти браузера.
