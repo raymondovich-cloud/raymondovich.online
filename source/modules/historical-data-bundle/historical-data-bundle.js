@@ -10,7 +10,10 @@ import {
 } from "../../domain/trading/market-data/decimal.mjs?v=1.0.0";
 import {
  normalizeBybitCandle,
- auditTimestampGrid
+ auditTimestampGrid,
+ areNonNegativeDecimals,
+ isDecimalInRange,
+ isValidFundingRate
 } from "../../domain/trading/market-data/quality.mjs?v=1.0.0";
 import { buildDatasetManifest, buildBundleManifest } from "../../domain/trading/market-data/manifest.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
@@ -144,7 +147,7 @@ async function candles(type,frame,datasetStart,datasetEnd,onPage){
 async function funding(datasetStart,datasetEnd,onPage){
  const map=new Map();let cursor=datasetEnd-1,previous=null,pages=0,duplicates=0,out=0,invalid=0;
  while(cursor>=datasetStart){const list=await request("funding/history",{category:"linear",symbol:SYMBOL,startTime:String(datasetStart),endTime:String(cursor),limit:"200"});pages++;onPage(pages);if(!list.length)break;let oldest=Infinity;
- for(const item of list){const t=Number(item?.fundingRateTimestamp);if(!Number.isSafeInteger(t)){out++;continue;}oldest=Math.min(oldest,t);if(t<datasetStart||t>=datasetEnd){out++;continue;}if(map.has(t)){duplicates++;continue;}const valid=isDecimalString(item.fundingRate);if(!valid)invalid++;map.set(t,{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,funding_rate:item.fundingRate,rate_valid:String(valid)});}
+ for(const item of list){const t=Number(item?.fundingRateTimestamp);if(!Number.isSafeInteger(t)){out++;continue;}oldest=Math.min(oldest,t);if(t<datasetStart||t>=datasetEnd){out++;continue;}if(map.has(t)){duplicates++;continue;}const valid=isValidFundingRate(item.fundingRate);if(!valid)invalid++;map.set(t,{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,funding_rate:item.fundingRate,rate_valid:String(valid)});}
  if(!Number.isFinite(oldest)||oldest<=datasetStart)break;if(previous!==null&&oldest>=previous)throw Error("Пагинация funding/history не движется назад");previous=oldest;cursor=oldest-1;if(cursor>=datasetStart)await sleep(220);
  }
  const rows=[...map.values()].sort((a,b)=>a.timestamp_ms-b.timestamp_ms),intervals=rows.slice(1).map((r,i)=>(r.timestamp_ms-rows[i].timestamp_ms)/3600000);
@@ -160,8 +163,8 @@ async function auxiliarySeries(kind,frame,start,end,onPage){
   for(const item of payload.result.list){
    const t=Number(item?.timestamp);if(!Number.isSafeInteger(t)){out++;continue;}if(t<start||t>=end){out++;continue;}if(map.has(t)){duplicates++;continue;}
    const ok=kind==="OPEN_INTEREST"
-    ?isDecimalString(item.openInterest)&&isDecimalString(item.singleOpenInterest)&&decimalCompare(item.openInterest,"0")>=0&&decimalCompare(item.singleOpenInterest,"0")>=0
-    :isDecimalString(item.buyRatio)&&isDecimalString(item.sellRatio)&&decimalCompare(item.buyRatio,"0")>=0&&decimalCompare(item.buyRatio,"1")<=0&&decimalCompare(item.sellRatio,"0")>=0&&decimalCompare(item.sellRatio,"1")<=0;
+    ?areNonNegativeDecimals([item.openInterest,item.singleOpenInterest])
+    :isDecimalInRange(item.buyRatio,"0","1")&&isDecimalInRange(item.sellRatio,"0","1");
    if(!ok)invalid++;
    map.set(t,kind==="OPEN_INTEREST"?{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:frame.name,open_interest:item.openInterest,single_open_interest:item.singleOpenInterest,quality_status:ok?"valid":"invalid"}:{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:frame.name,buy_ratio:item.buyRatio,sell_ratio:item.sellRatio,quality_status:ok?"valid":"invalid"});
   }
