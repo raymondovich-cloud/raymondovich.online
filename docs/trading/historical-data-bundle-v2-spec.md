@@ -762,29 +762,21 @@ Bybit BTCUSDT flow. Реальные Bybit/Binance adapters, orchestrator wiring
 multi-symbol UI and live multi-symbol requests are not implemented.
 
 
-## 24. Первый pure download orchestrator (2026-12-07)
+## 24. Интеграционный контракт planner → orchestrator (2026-12-07)
 
-Добавлен `source/modules/historical-data-bundle/download-orchestrator.mjs`.
-`executeDownloadPlan()` принимает один exchange-isolated plan и injected
-`executeJob(job, { signal })` callback. Orchestrator не знает URL/API payloads,
-не выполняет retries и не нормализует биржевые ответы.
+`download-orchestrator.test.mjs` импортирует `buildDownloadPlan()` и передаёт
+результат напрямую в `executeDownloadPlan()` с mock executor. Это проверяет
+совместимость формы планируемых jobs с runtime contract: стабильные job IDs,
+exchange identity, required flags и requested range.
 
-Реализованы:
-- проверка целостности plan/job IDs и принадлежности всех jobs одному venue;
-- bounded concurrency с default 1 и допустимым конфигурируемым пределом 16;
-- отдельный результат каждой job без потери успешных datasets при соседнем failure;
-- разделение required и optional failures;
-- общий AbortSignal, отмена queued jobs и передача signal активным adapter jobs;
-- progress snapshots с total/completed/queued/running/succeeded/failed/cancelled.
+Семантика обязательности:
+- по умолчанию все выбранные семейства входят в `requiredDataTypes`;
+- вызывающая сторона может исключить семейство из этого списка, чтобы job стала
+  optional;
+- `requiredPanelDataTypes` отдельно определяет обязательные candle families
+  внутри панелей; event/series/snapshot datasets не сравниваются с candle grid.
 
-Planner выставляет `required=true` для всех выбранных jobs, входящих в
-`requiredDataTypes` (по умолчанию — все выбранные семейства). Вызывающая сторона
-может исключить семейство из этого списка, чтобы считать его optional.
-`requiredPanelDataTypes` — отдельный список обязательных candle families для
-равнопериодных панелей; event/series/snapshot jobs не включаются в candle grid.
-Planner и orchestrator связаны отдельным integration test.
-
-**Ограничения:** orchestrator пока не подключён к реальным Bybit/Binance adapters,
-не управляет provider-specific request pacing самостоятельно и не запускается из
-UI. `concurrency=1` — безопасный default, но даже при нём adapter обязан
-соблюдать интервалы запросов на страницах и внутри одной job.
+Тест подтверждает, что mock execution завершает весь план без required/optional
+failures. Он не запускает реальные API requests и не подтверждает поведение
+Bybit/Binance adapters. До подключения transport adapters и UI это только
+проверка контракта между двумя чистыми модулями.
