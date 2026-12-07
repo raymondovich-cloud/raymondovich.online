@@ -51,24 +51,26 @@ const profile = await mkdtemp(path.join(tmpdir(), "bundle-chrome-"));
 const downloads = await mkdtemp(path.join(tmpdir(), "bundle-downloads-"));
 const chrome = spawn(chromePath, [
   "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
-  "--remote-debugging-port=0", "--remote-allow-origins=*",
+  "--remote-debugging-port=9222", "--remote-allow-origins=*",
   "--user-data-dir=" + profile, "about:blank"
 ], { stdio: "ignore" });
 
 let socket;
 try {
-  let devtoolsPort;
-  const activePortPath = path.join(profile, "DevToolsActivePort");
-  for (let attempt = 0; attempt < 100; attempt++) {
+  const devtoolsPort = 9222;
+  let devtoolsReady = false;
+  for (let attempt = 0; attempt < 150; attempt++) {
     try {
-      const active = (await readFile(activePortPath, "utf8")).trim().split("\n");
-      devtoolsPort = Number(active[0]);
-      if (devtoolsPort > 0) break;
+      const probe = await fetch("http://127.0.0.1:" + devtoolsPort + "/json/version");
+      if (probe.ok) {
+        devtoolsReady = true;
+        break;
+      }
     } catch {}
     if (chrome.exitCode !== null) throw new Error("Chrome exited before DevTools became ready");
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-  assert.ok(devtoolsPort, "Chrome DevTools port is available");
+  assert.ok(devtoolsReady, "Chrome DevTools endpoint is available");
 
   const targetResponse = await fetch("http://127.0.0.1:" + devtoolsPort + "/json/new?" + encodeURIComponent(baseUrl + "/tools/historical-data-bundle/"), { method: "PUT" });
   assert.equal(targetResponse.status, 200, "Chrome created a browser target");
