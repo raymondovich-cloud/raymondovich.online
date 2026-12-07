@@ -60,6 +60,7 @@ export function buildDownloadPlan({
   startMs,
   endMs,
   requiredDataTypes,
+  requiredPanelDataTypes,
   asOfMs = Date.now()
 }) {
   const catalog = MARKET_DATA_CATALOG;
@@ -139,7 +140,7 @@ export function buildDownloadPlan({
         const retention = retentionInfo(capability.retentionDays, range, asOfMs);
         jobs.push({
           job_id: [exchangeId, exchangeDefinition.marketType, symbol, item.dataType,
-            interval ?? "event", range.start_ms, range.end_exclusive_ms].join("/"),
+            interval ?? (item.capability.mode === "events" ? "event" : item.capability.mode), range.start_ms, range.end_exclusive_ms].join("/"),
           exchange: exchangeId,
           exchange_name: exchangeDefinition.name,
           market_type: exchangeDefinition.marketType,
