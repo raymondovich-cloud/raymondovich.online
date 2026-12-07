@@ -189,6 +189,8 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   requiredDataTypes:["LAST_PRICE","MARK_PRICE"],
   eventDataTypes:["FUNDING_RATE"]
  }));
+ const panelOptionalFailures=panelAudits.flatMap(panel=>panel.optional_failures.map(failure=>({source:"panel:"+panel.interval,...failure})));
+ const panelRequiredFailures=panelAudits.flatMap(panel=>panel.failures.map(failure=>({source:"panel:"+panel.interval,...failure})));
  const last=items.find(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m"),mark=items.find(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m");
  const timestamps=item=>item.rows.map(row=>row.timestamp_ms);
  const lastMarkAudit=compareTimestampGrids(timestamps(last),timestamps(mark));
@@ -209,7 +211,7 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
  const payloadFiles=[];
  for(const item of items)payloadFiles.push({name:item.filename,content:item.csv},{name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)});
  payloadFiles.push({name:"instrument-metadata.json",content:snapshots.instrumentMetadata.content},{name:"risk-limit.json",content:snapshots.riskLimit.content});
- const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,timestamp_alignment:timestampAlignment,timestamp_alignment_audit:timestampAlignmentAudit,dataset_panel_audits:panelAudits,optional_failures:optionalFailures,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
+ const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,timestamp_alignment:timestampAlignment,timestamp_alignment_audit:timestampAlignmentAudit,dataset_panel_audits:panelAudits,optional_failures:[...optionalFailures,...panelOptionalFailures],datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
   instrument_metadata:{filename:"instrument-metadata.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.instrumentMetadata.retrieved_at,endpoint:snapshots.instrumentMetadata.endpoint,sha256:snapshots.instrumentMetadata.sha256,historical_values_for_requested_range:false},
   risk_limit:{filename:"risk-limit.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.riskLimit.retrieved_at,endpoint:snapshots.riskLimit.endpoint,sha256:snapshots.riskLimit.sha256,historical_values_for_requested_range:false}
  },files:await Promise.all(payloadFiles.map(async file=>({filename:file.name,sha256:await hash(file.content)})))};
@@ -217,7 +219,7 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   retrievedAt:bundleManifest.retrieved_at,
   datasets:items.map(item=>item.manifest),
   snapshots:[snapshots.instrumentMetadata,snapshots.riskLimit].map(snapshot=>({endpoint:snapshot.endpoint,retrieved_at:snapshot.retrieved_at,sha256:snapshot.sha256})),
-  failures:[...optionalFailures,...panelAudits.flatMap(panel=>panel.failures.map(failure=>({source:"panel:"+panel.interval,...failure}))) ]
+  failures:[...optionalFailures,...panelOptionalFailures,...panelRequiredFailures]
  });
  bundleManifest.dataset_count=bundleIndex.dataset_count;
  bundleManifest.failures=bundleIndex.failures;
@@ -226,6 +228,6 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
  const archive=createZip32(bundleFiles);
  const downloadBundle=document.createElement("button");downloadBundle.type="button";downloadBundle.className="primary";downloadBundle.textContent="Скачать весь Bundle одним ZIP-файлом";downloadBundle.addEventListener("click",()=>saveBinary("BTCUSDT_historical_bundle.zip",archive));$("resultList").prepend(downloadBundle);
  $("results").hidden=false;const panelComplete=panelAudits.every(panel=>panel.complete);
- $("status").textContent="Загружено наборов: "+items.length+". Проверка обязательных Last/Mark панелей 15m и 1h: "+(panelComplete?"пройдена.":"НЕ пройдена.")+" Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+(optionalFailures.length?" Опциональные источники не загружены: "+optionalFailures.map(x=>x.source+" "+x.interval).join(", ")+".":"")+" Добавлены текущие снимки Instrument Metadata и Risk Limit (не исторические значения). ZIP и отдельные CSV/Manifest готовы.";
+ $("status").textContent="Загружено наборов: "+items.length+". Проверка обязательных Last/Mark панелей 15m и 1h: "+(panelComplete?"пройдена.":"НЕ пройдена.")+" Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+((optionalFailures.length+panelOptionalFailures.length)?" Опциональные источники/проверки с замечаниями: "+(optionalFailures.length+panelOptionalFailures.length)+".":"")+" Добавлены текущие снимки Instrument Metadata и Risk Limit (не исторические значения). ZIP и отдельные CSV/Manifest готовы.";
  }catch(e){$("status").textContent="ОШИБКА: "+e.message+"\nНабор не считается полностью проверенным.";$("status").classList.add("bad");$("results").hidden=false;}finally{button.disabled=false;}
 });
