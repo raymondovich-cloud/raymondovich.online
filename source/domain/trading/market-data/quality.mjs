@@ -16,7 +16,7 @@ export function normalizeBybitCandle(raw, { symbol, interval, dataType }) {
     throw new TypeError("symbol and interval are required");
   }
   const timestampMs = Number(raw[0]);
-  if (!Number.isSafeInteger(timestampMs) || timestampMs < 0) {
+  if (!Number.isSafeInteger(timestampMs) || timestampMs < 0 || timestampMs > 8640000000000000) {
     throw new TypeError("Invalid candle timestamp");
   }
   const hasVolume = dataType === "LAST_PRICE";
