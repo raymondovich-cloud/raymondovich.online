@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { decimalCompare, decimalEqual, decimalSum, isDecimalString } from "./decimal.mjs";
-import { auditTimestampGrid, normalizeBybitCandle, validateOhlc } from "./quality.mjs";
+import {
+  auditTimestampGrid, normalizeBybitCandle, validateOhlc,
+  isDecimalInRange, areNonNegativeDecimals, isValidFundingRate
+} from "./quality.mjs";
 import { buildBundleManifest, buildDatasetManifest } from "./manifest.mjs";
 
 test("decimal primitives preserve exact arithmetic beyond IEEE-754 precision", () => {
@@ -62,4 +65,16 @@ test("dataset and bundle manifests validate hashes and retain independent datase
   assert.equal(bundle.datasets[0].symbol, "BTCUSDT");
   assert.throws(() => buildBundleManifest({ retrievedAt: "x", datasets: [{ ...dataset, csv_sha256: "bad" }] }));
   assert.throws(() => buildDatasetManifest({ ...dataset, csv_sha256: "bad" }));
+});
+
+
+test("shared auxiliary validators use exact decimal comparisons and preserve negative funding rates", () => {
+  assert.equal(areNonNegativeDecimals(["0", "12345678901234567890.00000001"]), true);
+  assert.equal(areNonNegativeDecimals(["0.1", "-0.0001"]), false);
+  assert.equal(isDecimalInRange("0.999999999999999999", "0", "1"), true);
+  assert.equal(isDecimalInRange("1.000000000000000001", "0", "1"), false);
+  assert.equal(isDecimalInRange("NaN", "0", "1"), false);
+  assert.equal(isValidFundingRate("-0.000125"), true);
+  assert.equal(isValidFundingRate("0"), true);
+  assert.equal(isValidFundingRate("Infinity"), false);
 });
