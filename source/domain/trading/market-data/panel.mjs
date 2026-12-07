@@ -262,10 +262,13 @@ export function auditDatasetPanel({
       && coverageSegments[0].end_exclusive_ms === endMs
       && commonTimestamps.length === (endMs - startMs) / stepMs
   };
-  const requiredEventCount = symbols.length * eventDataTypes.length;
+  const requiredEventKeys = new Set(symbols.flatMap(symbol =>
+    eventDataTypes.map(dataType => datasetKey(symbol, dataType, null))));
+  const requiredEventCount = requiredEventKeys.size;
   const auditedRequiredEvents = audited.filter(item => item.required && eventTypes.has(item.data_type));
   const eventCoverageVerified = requiredEventCount === 0 ? null
     : auditedRequiredEvents.length === requiredEventCount
+      && !failures.some(failure => requiredEventKeys.has(failure.key))
       && auditedRequiredEvents.every(item => item.valid && item.coverage?.historical_coverage_verified === true);
 
   return {
