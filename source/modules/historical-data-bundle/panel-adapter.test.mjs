@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { auditLegacyBundlePanels } from "./panel-adapter.mjs";
 
 const startMs = Date.parse("2026-01-01T00:00:00.000Z");
-const endMs = startMs + 2 * 900000;
+const endMs = startMs + 3600000;
 const iso = value => new Date(value).toISOString();
 
 function item(dataType, interval, overrides = {}) {
-  const rows = [startMs, startMs + 900000].map(timestamp_ms => ({ timestamp_ms }));
+  const step = interval === "1h" ? 3600000 : 900000;
+  const count = (endMs - startMs) / step;
+  const rows = Array.from({ length: count }, (_, index) => ({ timestamp_ms: startMs + index * step }));
   return {
     rows,
     manifest: {
