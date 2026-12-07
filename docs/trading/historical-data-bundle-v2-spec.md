@@ -1,6 +1,6 @@
 # Historical Data Bundle v2 — техническая спецификация
 
-**Статус:** спецификация утверждена; доменный каталог и чистые контракты decimal/quality/manifest/export/aggregation/sha256/consistency/panel реализованы; legacy Bybit BTCUSDT загрузчик использует общие Decimal, quality, manifest, CSV, ZIP32 и panel audit функции для Last/Mark 15m и 1h; UI v2, Binance adapters и multi-symbol orchestration не реализованы  
+**Статус:** спецификация утверждена; доменный каталог, чистые контракты decimal/quality/manifest/export/aggregation/sha256/consistency/panel, deterministic artifact builder, venue-isolated planner и bounded orchestrator реализованы; legacy Bybit BTCUSDT loader использует общие quality/manifest/export/panel contracts; browser smoke подтверждает mock integration и ZIP/SHA; Binance adapters, wiring planner/orchestrator в browser loader и multi-symbol UI ещё не реализованы  
 **Версия спецификации:** 0.1.0  
 **Дата сверки API-контрактов:** 2026-12-07  
 **Целевой экран:** `/#historical-data-bundle`  
@@ -777,10 +777,12 @@ multi-symbol UI and live multi-symbol requests are not implemented.
 - общий AbortSignal, отмена queued jobs и передача signal активным adapter jobs;
 - progress snapshots с total/completed/queued/running/succeeded/failed/cancelled.
 
-Planner теперь выставляет `required=true` для candle jobs, входящих в
-`requiredDataTypes`; event/series/snapshot jobs остаются optional, если позже не
-будет введён отдельный тип обязательных event contracts. Planner и orchestrator
-связаны отдельным integration test.
+Planner выставляет `required=true` для всех выбранных jobs, входящих в
+`requiredDataTypes` (по умолчанию — все выбранные семейства). Вызывающая сторона
+может исключить семейство из этого списка, чтобы считать его optional.
+`requiredPanelDataTypes` — отдельный список обязательных candle families для
+равнопериодных панелей; event/series/snapshot jobs не включаются в candle grid.
+Planner и orchestrator связаны отдельным integration test.
 
 **Ограничения:** orchestrator пока не подключён к реальным Bybit/Binance adapters,
 не управляет provider-specific request pacing самостоятельно и не запускается из
