@@ -6,8 +6,8 @@
  * Values remain decimal strings; binary floating-point is never used.
  */
 export function parseDecimal(value) {
-  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "bigint") {
-    throw new TypeError("Decimal value must be a string, number, or bigint");
+  if (typeof value !== "string" && typeof value !== "bigint") {
+    throw new TypeError("Decimal value must be supplied as a string or bigint; Number may already be imprecise");
   }
   const text = String(value);
   const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(text);
