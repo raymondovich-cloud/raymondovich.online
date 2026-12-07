@@ -42,3 +42,21 @@ and SHA-256 checks over exact ZIP entry bytes. The smoke is wired to the
 `browser-smoke` job in `.github/workflows/ci.yml`.
 
 This is a deterministic integration test, not a live Bybit capability check.
+
+
+## Deterministic Bundle artifact assembly
+
+`source/modules/historical-data-bundle/bundle-artifact.mjs` now owns the final legacy
+Bundle assembly after data acquisition. It builds the per-file SHA-256 index,
+equal-range Last/Mark panel audit, optional-family diagnostics, explicit Funding
+coverage warning, bundle manifest, unchanged legacy file layout and ZIP32 bytes.
+The function has no DOM or network dependency.
+
+`bundle-artifact.test.mjs` verifies the generated ZIP entry set, parses the
+embedded bundle manifest, and recomputes SHA-256 over every exact ZIP entry.
+It also verifies that an incomplete required panel remains incomplete while
+the five required legacy datasets are still represented in the archive.
+
+The headless Chrome smoke test covers the actual page/module path with mocked
+Bybit responses. Neither deterministic test proves live Bybit reachability or
+historical source completeness.
