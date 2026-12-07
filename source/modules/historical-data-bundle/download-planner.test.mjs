@@ -60,6 +60,7 @@ test("Binance retention limits are explicit and never silently trim the requeste
   assert.equal(job.retention.days, 30);
   assert.equal(job.retention.earliest_possible_start_ms, Date.UTC(2026, 1, 1) - 30 * day);
   assert.equal(job.retention.requested_start_within_window, false);
+  assert.equal(job.retention.requested_range_overlaps_window, false);
   assert.equal(job.requested_range.start_ms, startMs);
   assert.equal(job.requested_range.end_exclusive_ms, endMs);
   assert.ok(job.retention.warning.includes("before the catalogued provider retention window"));
@@ -199,4 +200,17 @@ test("job identity includes the exact requested UTC range", () => {
   const second = buildDownloadPlan({ ...base, startMs: startMs + day, endMs });
   assert.notEqual(first.jobs[0].job_id, second.jobs[0].job_id);
   assert.ok(first.jobs[0].job_id.endsWith("/" + startMs + "/" + endMs));
+});
+
+
+test("multi-venue plans share one as-of timestamp when caller omits it", () => {
+  const result = buildDownloadPlans({
+    exchanges: ["BYBIT", "BINANCE"],
+    symbols: ["BTCUSDT"],
+    dataTypes: ["OPEN_INTEREST"],
+    intervalsByDataType: { OPEN_INTEREST: ["1h"] },
+    startMs,
+    endMs
+  });
+  assert.equal(result.plans[0].as_of_ms, result.plans[1].as_of_ms);
 });
