@@ -20,3 +20,9 @@ The modules have no DOM, network, or provider credentials. Binance adapters, mul
 - `export.test.mjs`: regression coverage for CSV byte layout, UTF-8 ZIP entries, ZIP32 directory records, unsafe paths, duplicates, and the legacy Bundle file list.
 - `aggregation.mjs`: exact 15m → 1h OHLCV aggregation using shared Decimal primitives. Incomplete, duplicate, or invalid groups are retained with `aggregation_valid=false`; missing rows are never synthesized.
 - `aggregation.test.mjs`: exact OHLCV regression vector plus missing/duplicate/invalid group and input-boundary tests.
+- `sha256.mjs`: Web Crypto SHA-256 over exact UTF-8 strings or exact `Uint8Array` bytes; BOM and CRLF are preserved as supplied. The caller must hash the final exported representation.
+- `sha256.test.mjs`: standard known-answer vector, BOM/CRLF byte sensitivity, input and Web Crypto failure checks.
+- `consistency.mjs`: compares strictly increasing candle timestamp grids and multi-family alignment against a reference series. Event streams such as Funding are explicitly excluded from candle-grid comparisons.
+- `consistency.test.mjs`: matching/mismatching grids, non-monotonic timestamps, missing/duplicate reference families, Funding exclusion, and zero-sized diagnostic sample boundary.
+
+The legacy loader now delegates SHA-256 hashing and Last/Mark/Index/Premium 15m timestamp comparisons to these shared contracts. Alignment diagnostics are stored in the bundle manifest; Funding remains outside fixed-grid comparisons.
