@@ -566,6 +566,15 @@ Legacy aggregation перенесена в `source/domain/trading/market-data/ag
 нужен отдельный короткий read-only запуск из разрешённой пользовательской среды.
 
 
+
+### 20.1 UTC range serialization compatibility
+
+Panel audit compares `requested_start` and `requested_end` by exact UTC
+millisecond instant. Both canonical ISO forms `YYYY-MM-DDTHH:mm:ssZ` and
+`YYYY-MM-DDTHH:mm:ss.000Z` are accepted as the same instant; timezone-offset
+representations are rejected. This avoids false incomplete-panel results when
+the legacy loader serializes whole-second UTC timestamps without `.000`.
+
 ## 21. Выделение сборки Bundle artifact (2026-12-07)
 
 Финальная сборка Bundle вынесена из DOM-модуля в
@@ -598,20 +607,11 @@ entry layout и hashes. Ни один из них не подтверждает 
 CORS или полноту исторических данных.
 
 
-### 20.1 UTC range serialization compatibility
-
-Panel audit compares `requested_start` and `requested_end` by exact UTC
-millisecond instant. Both canonical ISO forms `YYYY-MM-DDTHH:mm:ssZ` and
-`YYYY-MM-DDTHH:mm:ss.000Z` are accepted as the same instant; timezone-offset
-representations are rejected. This avoids false incomplete-panel results when
-the legacy loader serializes whole-second UTC timestamps without `.000`.
-
-
-## 21. Multi-symbol orchestration contract — подготовка до реализации
+## 22. Multi-symbol orchestration contract — подготовка до реализации
 
 **Статус:** контракт проектирования; planner и orchestrator ещё не реализованы. Этот раздел не расширяет текущий legacy Bundle и не означает подтверждённую доступность API.
 
-### 21.1 Единица задания и идентичность
+### 22.1 Единица задания и идентичность
 
 Одна задача загрузки соответствует ровно одной комбинации:
 
@@ -621,7 +621,7 @@ the legacy loader serializes whole-second UTC timestamps without `.000`.
 
 Ключ задачи детерминирован и не содержит фактического URL, cursor или времени повторной попытки. Venue и symbol обязательны в ключе: одинаковые BTCUSDT от Bybit и Binance — разные датасеты, никогда не взаимозаменяемые.
 
-### 21.2 Вход planner
+### 22.2 Вход planner
 
 Planner получает уже валидированные выборы:
 
@@ -633,7 +633,7 @@ Planner получает уже валидированные выборы:
 
 Текущая реализация planner проверяет только локальный watchlist и catalog capabilities. Она выставляет `requires_instrument_verification=true` на уровне плана и каждой job. До отправки исторических запросов orchestrator/adapter обязан получить актуальный публичный metadata snapshot и подтвердить symbol availability для соответствующей биржи. Планировщик пока не принимает metadata snapshot и не доказывает фактическую доступность инструмента.
 
-### 21.3 Правила построения задач
+### 22.3 Правила построения задач
 
 1. Проверить непустой полуоткрытый UTC диапазон. Для свечного интервала диапазон должен делиться на duration точно; planner не округляет границы автоматически.
 2. Для каждой пары `exchange × symbol × data_type × interval` вызвать `getDatasetCapability()`.
@@ -644,7 +644,7 @@ Planner получает уже валидированные выборы:
 7. Выходной порядок стабилен: exchange → symbol → data type → interval. Повторный запуск с теми же входами даёт те же task keys.
 8. Planner не выполняет сеть, не делает retries, не создаёт DOM и не вычисляет финансовые значения.
 
-### 21.4 Результат planner
+### 22.4 Результат planner
 
 Текущая реализация `buildDownloadPlan()` возвращает:
 
@@ -658,7 +658,7 @@ Planner получает уже валидированные выборы:
 
 Planner не объявляет датасет complete. Это может сделать только quality audit по фактическим ответам адаптера.
 
-### 21.5 Orchestrator и адаптеры
+### 22.5 Orchestrator и адаптеры
 
 `download-planner.mjs`: чистая функция выбора и построения jobs на основе catalog и локального allowlist; маркирует обязательную проверку инструмента. Metadata preflight выполняется adapter/orchestrator до исторических запросов.
 - `infrastructure/exchanges/bybit-v5-public.mjs`: Bybit-specific transport, endpoint codec, pagination, bounded retries и cancellation.
@@ -669,7 +669,7 @@ Planner не объявляет датасет complete. Это может сд�
 
 До эмпирической сверки лимитов адаптеры выполняют по одному активному запросу на venue. Параллелизм нельзя увеличивать по предположению; он должен опираться на официальные лимиты, retry telemetry и bounded probes. HTTP 403/451, CORS и geo restrictions — постоянные ограничения среды для текущего запуска, не повод менять источник или обходить географию.
 
-### 21.6 Equal-coverage panel
+### 22.6 Equal-coverage panel
 
 Панели формируются независимо для каждой пары `exchange × market_type × interval`. Для каждой выбранной группы символов:
 
@@ -682,7 +682,7 @@ Planner не объявляет датасет complete. Это может сд�
 
 Funding/event coverage проверяется отдельным механизмом и не сравнивается с candle grid. Current metadata/risk snapshots не считаются историческими значениями. Optional families могут иметь собственный partial/failure статус, но не меняют статус обязательной Last/Mark панели.
 
-### 21.7 Обязательные planner/orchestrator tests до интеграции с UI
+### 22.7 Обязательные planner/orchestrator tests до интеграции с UI
 
 - deterministic task keys and order;
 - all five symbols × one/two venues;
@@ -701,7 +701,7 @@ Funding/event coverage проверяется отдельным механиз�
 **Порядок реализации:** сначала Bybit adapter contract tests и bounded short samples по пяти symbols; затем pure planner; затем queue/orchestrator; только после этого Binance adapter и динамический UI. Не запускать многолетнюю массовую выгрузку до проверки коротких реальных выборок и полного quality audit.
 
 
-## 22. Первый контракт multi-symbol download planning (2026-12-07)
+## 23. Первый контракт multi-symbol download planning (2026-12-07)
 
 Добавлен чистый модуль
 `source/modules/historical-data-bundle/download-planner.mjs` с функциями
