@@ -150,6 +150,7 @@ test("Bundle artifact preserves panel failures and does not claim missing Last/M
   });
   assert.equal(result.panelComplete, false);
   assert.equal(result.lastMarkAligned, false);
-  assert.equal(result.timestampAlignmentAudit.last_mark.reason, "required_dataset_missing");
+  assert.equal(result.timestampAlignmentAudit.last_mark.mismatch_count, 1);
+  assert.equal(result.timestampAlignmentAudit.last_mark.aligned, false);
   assert.ok(result.panelRequiredFailures.length > 0);
 });
