@@ -180,6 +180,7 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   showResult(item);n++;$("progress").value=n/13*100;
  }catch(error){optionalFailures.push({source:cfg.type,interval:frame.name,error:error.message});n++;$("progress").value=n/13*100;}}}
 
+ const snapshots=await loadCurrentSnapshots(message=>$("status").textContent=message);
  const artifact=await buildLegacyBundleArtifact({
   items,snapshots,startMs:start,endMs:end,symbol:SYMBOL,frames:FRAMES,
   exchange:"Bybit",marketType:"linear",optionalFailures,
@@ -188,7 +189,7 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
  const {archive,panelComplete,panelOptionalFailures,fundingCoverage}=artifact;
  const alignment=artifact.lastMarkAligned;
  const downloadBundle=document.createElement("button");downloadBundle.type="button";downloadBundle.className="primary";downloadBundle.textContent="Скачать весь Bundle одним ZIP-файлом";downloadBundle.addEventListener("click",()=>saveBinary("BTCUSDT_historical_bundle.zip",archive));$("resultList").prepend(downloadBundle);
- $("results").hidden=false;const panelComplete=panelAudits.every(panel=>panel.complete);
+ $("results").hidden=false;
  $("status").textContent="Загружено наборов: "+items.length+". Проверка обязательных Last/Mark панелей 15m и 1h: "+(panelComplete?"пройдена.":"НЕ пройдена.")+" Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+" Funding historical coverage: "+(fundingCoverage.historical_coverage_verified?"VERIFIED.":"NOT VERIFIED.")+((optionalFailures.length+panelOptionalFailures.length)?" Опциональные источники/проверки с замечаниями: "+(optionalFailures.length+panelOptionalFailures.length)+".":"")+" Добавлены текущие снимки Instrument Metadata и Risk Limit (не исторические значения). ZIP и отдельные CSV/Manifest готовы.";
  }catch(e){$("status").textContent="ОШИБКА: "+e.message+"\nНабор не считается полностью проверенным.";$("status").classList.add("bad");$("results").hidden=false;}finally{button.disabled=false;}
 });
