@@ -15,12 +15,11 @@ import {
  isDecimalInRange,
  isValidFundingRate
 } from "../../domain/trading/market-data/quality.mjs?v=1.0.0";
-import { buildDatasetManifest, buildBundleManifest } from "../../domain/trading/market-data/manifest.mjs?v=1.0.0";
-import { serializeCsv, createZip32, buildLegacyBundleFiles } from "../../domain/trading/market-data/export.mjs?v=1.0.0";
+import { buildDatasetManifest } from "../../domain/trading/market-data/manifest.mjs?v=1.0.0";
+import { serializeCsv } from "../../domain/trading/market-data/export.mjs?v=1.0.0";
 import { aggregate15mTo1h } from "../../domain/trading/market-data/aggregation.mjs?v=1.0.0";
 import { sha256Hex } from "../../domain/trading/market-data/sha256.mjs?v=1.0.0";
-import { compareTimestampGrids } from "../../domain/trading/market-data/consistency.mjs?v=1.0.0";
-import { auditLegacyBundlePanels, summarizeFundingCoverage } from "./panel-adapter.mjs?v=1.0.0";
+import { buildLegacyBundleArtifact } from "./bundle-artifact.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
@@ -181,52 +180,13 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   showResult(item);n++;$("progress").value=n/13*100;
  }catch(error){optionalFailures.push({source:cfg.type,interval:frame.name,error:error.message});n++;$("progress").value=n/13*100;}}}
 
- const panelAudits=auditLegacyBundlePanels({
-  items,frames:FRAMES,exchange:"Bybit",marketType:"linear",symbol:SYMBOL,
-  startMs:start,endMs:end,requiredDataTypes:["LAST_PRICE","MARK_PRICE"]
+ const artifact=await buildLegacyBundleArtifact({
+  items,snapshots,startMs:start,endMs:end,symbol:SYMBOL,frames:FRAMES,
+  exchange:"Bybit",marketType:"linear",optionalFailures,
+  retrievedAt:new Date().toISOString()
  });
- const panelOptionalFailures=panelAudits.flatMap(panel=>panel.optional_failures.map(failure=>({source:"panel:"+panel.interval,...failure})));
- const panelRequiredFailures=panelAudits.flatMap(panel=>panel.failures.map(failure=>({source:"panel:"+panel.interval,...failure})));
- const fundingCoverage=summarizeFundingCoverage(items.find(item=>item.manifest?.data_type==="FUNDING_RATE"));
- const qualityWarnings=fundingCoverage.historical_coverage_verified?[]:[{
-  dataset:"FUNDING_RATE",code:"funding_historical_coverage_unverified",
-  message:"Integrity of returned Funding events does not prove complete historical event coverage."
- }];
- const last=items.find(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m"),mark=items.find(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m");
- const timestamps=item=>item.rows.map(row=>row.timestamp_ms);
- const lastMarkAudit=compareTimestampGrids(timestamps(last),timestamps(mark));
- const alignment=lastMarkAudit.aligned;
- const timestampAlignment={last_mark:alignment};
- const timestampAlignmentAudit={last_mark:lastMarkAudit};
- for(const type of ["INDEX_PRICE","PREMIUM_INDEX_PRICE"]){
-  const candidate=items.find(x=>x.price_type===type&&x.interval==="15m");
-  if(candidate){
-   const audit=compareTimestampGrids(timestamps(last),timestamps(candidate));
-   timestampAlignment["last_"+type.toLowerCase()]=audit.aligned;
-   timestampAlignmentAudit["last_"+type.toLowerCase()]=audit;
-  }else{
-   timestampAlignment["last_"+type.toLowerCase()]=null;
-  }
- }
- const snapshots=await loadCurrentSnapshots(message=>$("status").textContent=message);
- const payloadFiles=[];
- for(const item of items)payloadFiles.push({name:item.filename,content:item.csv},{name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)});
- payloadFiles.push({name:"instrument-metadata.json",content:snapshots.instrumentMetadata.content},{name:"risk-limit.json",content:snapshots.riskLimit.content});
- const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,timestamp_alignment:timestampAlignment,timestamp_alignment_audit:timestampAlignmentAudit,dataset_panel_audits:panelAudits,funding_coverage:fundingCoverage,quality_warnings:qualityWarnings,optional_failures:[...optionalFailures,...panelOptionalFailures],datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
-  instrument_metadata:{filename:"instrument-metadata.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.instrumentMetadata.retrieved_at,endpoint:snapshots.instrumentMetadata.endpoint,sha256:snapshots.instrumentMetadata.sha256,historical_values_for_requested_range:false},
-  risk_limit:{filename:"risk-limit.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.riskLimit.retrieved_at,endpoint:snapshots.riskLimit.endpoint,sha256:snapshots.riskLimit.sha256,historical_values_for_requested_range:false}
- },files:await Promise.all(payloadFiles.map(async file=>({filename:file.name,sha256:await hash(file.content)})))};
- const bundleIndex=buildBundleManifest({
-  retrievedAt:bundleManifest.retrieved_at,
-  datasets:items.map(item=>item.manifest),
-  snapshots:[snapshots.instrumentMetadata,snapshots.riskLimit].map(snapshot=>({endpoint:snapshot.endpoint,retrieved_at:snapshot.retrieved_at,sha256:snapshot.sha256})),
-  failures:[...optionalFailures,...panelOptionalFailures,...panelRequiredFailures]
- });
- bundleManifest.dataset_count=bundleIndex.dataset_count;
- bundleManifest.failures=bundleIndex.failures;
- const bundleManifestText=JSON.stringify(bundleManifest,null,2);
- const bundleFiles=buildLegacyBundleFiles(items,snapshots,bundleManifestText);
- const archive=createZip32(bundleFiles);
+ const {archive,panelAudits,panelComplete,panelOptionalFailures,fundingCoverage}=artifact;
+ const panelRequiredFailures=artifact.panelRequiredFailures;
  const downloadBundle=document.createElement("button");downloadBundle.type="button";downloadBundle.className="primary";downloadBundle.textContent="Скачать весь Bundle одним ZIP-файлом";downloadBundle.addEventListener("click",()=>saveBinary("BTCUSDT_historical_bundle.zip",archive));$("resultList").prepend(downloadBundle);
  $("results").hidden=false;const panelComplete=panelAudits.every(panel=>panel.complete);
  $("status").textContent="Загружено наборов: "+items.length+". Проверка обязательных Last/Mark панелей 15m и 1h: "+(panelComplete?"пройдена.":"НЕ пройдена.")+" Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+" Funding historical coverage: "+(fundingCoverage.historical_coverage_verified?"VERIFIED.":"NOT VERIFIED.")+((optionalFailures.length+panelOptionalFailures.length)?" Опциональные источники/проверки с замечаниями: "+(optionalFailures.length+panelOptionalFailures.length)+".":"")+" Добавлены текущие снимки Instrument Metadata и Risk Limit (не исторические значения). ZIP и отдельные CSV/Manifest готовы.";
