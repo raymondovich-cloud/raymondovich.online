@@ -164,6 +164,9 @@ export function buildDownloadPlan({
     if (!Number.isSafeInteger(stepMs) || range.start_ms % stepMs !== 0 || range.end_exclusive_ms % stepMs !== 0) {
       throw new TypeError("Requested UTC range is not aligned to " + interval + " boundaries");
     }
+    const panelRequiredTypes = requiredPanels.filter(dataType =>
+      candleDefinitions.some(item => item.dataType === dataType && item.intervals.includes(interval)));
+    if (panelRequiredTypes.length === 0) continue;
     panels.push({
       panel_id: [exchangeId, exchangeDefinition.marketType, interval].join("/"),
       exchange: exchangeId,
@@ -171,8 +174,7 @@ export function buildDownloadPlan({
       symbols: [...selectedSymbols],
       interval,
       step_ms: stepMs,
-      required_data_types: requiredPanels.filter(dataType =>
-        candleDefinitions.some(item => item.dataType === dataType && item.intervals.includes(interval))),
+      required_data_types: panelRequiredTypes,
       requested_range: { ...range }
     });
   }
