@@ -2,6 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import {
+  parseDecimal as parseDecimalExact,
+  decimalCompare as decimalCompareExact,
+  decimalSum as decimalSumExact,
+  decimalEqual as decimalEqualExact,
+  isDecimalString as isDecimalStringExact
+} from "../../domain/trading/market-data/decimal.mjs";
 
 const source = await readFile(new URL("./historical-data-bundle.js", import.meta.url), "utf8");
 
@@ -118,7 +125,12 @@ test("real Bybit Last Price hour is not rejected because of binary floating-poin
   const context = {
     Map,
     SYMBOL: "BTCUSDT",
-    utc: (value) => new Date(value).toISOString()
+    utc: (value) => new Date(value).toISOString(),
+    parseDecimalExact,
+    decimalCompareExact,
+    decimalSumExact,
+    decimalEqualExact,
+    isDecimalStringExact
   };
   vm.runInNewContext(
     source.slice(start, end) +
