@@ -27,7 +27,7 @@ function snapshot(results, total, current = null) {
  */
 export async function executeDownloadPlan(plan, {
   executeJob,
-  concurrency = 3,
+  concurrency = 1,
   signal,
   onProgress
 } = {}) {
