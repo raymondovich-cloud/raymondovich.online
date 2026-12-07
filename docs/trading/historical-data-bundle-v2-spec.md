@@ -564,3 +564,33 @@ Legacy aggregation перенесена в `source/domain/trading/market-data/ag
 Добавлены тесты точного реального regression-вектора BTCUSDT, проверки неполных,
 дублирующихся и невалидных групп, а также проверки некорректного входа. Новый
 тестовый модуль включён в CI. Полный CI run `47814438154` завершился `success` на commit `93179a9c833f0d425728fdae4f688c89a9ce9d2b`: 70 Python tests и все 50 frontend Node tests прошли, включая четыре aggregation tests. Binance и multi-symbol работа пока не начинается.
+
+
+## 20. Browser smoke-test legacy Bundle
+
+Добавлен headless Chrome smoke-test
+`tests/browser/historical-data-bundle.smoke.mjs`, запускаемый отдельной CI job
+`browser-smoke` из `.github/workflows/ci.yml`.
+
+Тест открывает реальную страницу `tools/historical-data-bundle/` в Chrome,
+запускает существующий browser module и подменяет только `window.fetch`
+детерминированными Bybit V5 fixtures. Он не отправляет сетевые запросы к бирже.
+
+Проверяется полный браузерный путь:
+
+- загрузка всех 13 legacy datasets (Last/Mark/Index/Premium 15m/1h, Funding,
+  Open Interest и Long/Short 15m/1h);
+- прохождение двух обязательных Last/Mark candle panels;
+- сохранение Funding как event stream со статусом `NOT VERIFIED`, даже при
+  корректных полученных событиях;
+- получение current Instrument Metadata и Risk Limit snapshots;
+- генерация и скачивание ZIP непосредственно браузером;
+- наличие CSV, индивидуальных manifests, snapshots и общего Bundle manifest;
+- соответствие SHA-256 каждого ZIP entry значению общего manifest и SHA-256
+  CSV — значению индивидуального dataset manifest.
+
+**Граница доказательства:** успешный browser smoke подтверждает DOM/module runtime,
+оркестрацию на детерминированных ответах, экспорт и целостность ZIP. Он не
+подтверждает реальную доступность Bybit из браузера пользователя, CORS, региональные
+ограничения, rate limits или фактическую полноту исторических данных. Для этого
+нужен отдельный короткий read-only запуск из разрешённой пользовательской среды.
