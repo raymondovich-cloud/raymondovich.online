@@ -9,7 +9,10 @@ import {
   decimalEqual as decimalEqualExact,
   isDecimalString as isDecimalStringExact
 } from "../../domain/trading/market-data/decimal.mjs";
-import { normalizeBybitCandle, auditTimestampGrid } from "../../domain/trading/market-data/quality.mjs";
+import {
+  normalizeBybitCandle, auditTimestampGrid, areNonNegativeDecimals,
+  isDecimalInRange, isValidFundingRate
+} from "../../domain/trading/market-data/quality.mjs";
 
 const source = await readFile(new URL("./historical-data-bundle.js", import.meta.url), "utf8");
 
@@ -19,7 +22,7 @@ function loadFunction(startMarker, endMarker, name, request) {
   assert.notEqual(start, -1, "function start marker exists");
   assert.notEqual(end, -1, "function end marker exists");
   const code = source.slice(start, end) + `\nglobalThis.testFunction = ${name};`;
-  const context = { request, utc: (value) => new Date(value).toISOString(), sleep: async () => {}, SYMBOL: "BTCUSDT", isDecimalString: (value) => /^\d+(?:\.\d+)?$/.test(String(value)), normalizeBybitCandle, auditTimestampGrid };
+  const context = { request, utc: (value) => new Date(value).toISOString(), sleep: async () => {}, SYMBOL: "BTCUSDT", isDecimalString: isDecimalStringExact, normalizeBybitCandle, auditTimestampGrid, isValidFundingRate };
   vm.runInNewContext(code, context);
   return context.testFunction;
 }
@@ -339,7 +342,10 @@ test("Premium Index Price accepts negative OHLC values while preserving OHLC ord
       return left < right ? -1 : left > right ? 1 : 0;
     },
     normalizeBybitCandle,
-    auditTimestampGrid
+    auditTimestampGrid,
+    areNonNegativeDecimals,
+    isDecimalInRange,
+    isValidFundingRate
   };
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testCandles = candles;", context);
   const result = await context.testCandles("PREMIUM_INDEX_PRICE", { name: "15m", api: "15", ms: 900000 }, 900000, 1800000, () => {});
@@ -374,6 +380,9 @@ test("legacy Bundle delegates decimal, candle quality and manifest contracts to 
   assert.match(source, /function parseDecimal\(value\)\{return parseDecimalExact\(value\);\}/);
   assert.match(source, /normalizeBybitCandle\(raw/);
   assert.match(source, /auditTimestampGrid\(rows\.map/);
+  assert.match(source, /areNonNegativeDecimals\(\[item\.openInterest,item\.singleOpenInterest\]\)/);
+  assert.match(source, /isDecimalInRange\(item\.buyRatio,"0","1"\)/);
+  assert.match(source, /isValidFundingRate\(item\.fundingRate\)/);
   assert.match(source, /applyManifestContract\(manifest/);
   assert.match(source, /buildBundleManifest\(/);
 });
