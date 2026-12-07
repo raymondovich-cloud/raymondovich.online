@@ -357,6 +357,8 @@ test("legacy Bundle runs shared Last/Mark dataset panel audits for 15m and 1h", 
   assert.match(source, /requiredDataTypes:\["LAST_PRICE","MARK_PRICE"\]/);
   assert.match(source, /eventDataTypes:\["FUNDING_RATE"\]/);
   assert.match(source, /dataset_panel_audits:panelAudits/);
+  assert.match(source, /panelOptionalFailures=panelAudits\.flatMap/);
+  assert.match(source, /panelRequiredFailures=panelAudits\.flatMap/);
   assert.match(source, /rows:data\.rows/);
 });
 
