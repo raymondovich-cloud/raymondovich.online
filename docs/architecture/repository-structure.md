@@ -24,6 +24,9 @@ raymondovich.online/
 │   ├── agent-skill/
 │   ├── architecture/
 │   └── trading/
+  │       └── market-data/
+  │           ├── catalog.js
+  │           └── README.md
 ├── source/
 │   ├── app/
 │   │   ├── router.js
@@ -59,7 +62,7 @@ raymondovich.online/
 - `source/modules/market-data-downloader`, `source/modules/mark-price-downloader` и `source/modules/historical-data-bundle`: интерфейсные оболочки инструментов проекта.
 - `source/modules/bottom-navigation.js`: навигация внутри AI System Trader; не подключать её к каталогу проектов или публичным страницам.
 - `source/design-sistem`: стили и визуальные компоненты.
-- `source/domain/trading`: торговая предметная область.
+- `source/domain/trading`: торговая предметная область; `market-data/catalog.js` — общий каталог возможностей и ограничений источников данных.
 - `source/infrastructure`: Auth и API-клиенты.
 - `services/trading-engine`: Python-движок и его тесты.
 - `services/market-data-share`: Cloudflare Worker для временного обмена датасетами.

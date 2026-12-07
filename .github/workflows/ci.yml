@@ -34,7 +34,9 @@ jobs:
           node --input-type=module --check < source/modules/mark-price-downloader/index.js
           node --input-type=module --check < source/modules/market-data-downloader/market-data-downloader.js
           node --input-type=module --check < source/app/router.js
+          node --input-type=module --check < source/domain/trading/market-data/catalog.js
           node --input-type=module --check < source/modules/historical-data-bundle/historical-data-bundle.js
+          node --test source/domain/trading/market-data/catalog.test.mjs
           node --test source/modules/historical-data-bundle/historical-data-bundle.test.mjs
           node --test tests/frontend/project-navigation.test.mjs
       - name: Check frontend does not contain privileged credentials or admin identity

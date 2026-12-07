@@ -1,6 +1,6 @@
 # Raymondovich.online
 
-**Version:** 1.4.4  
+**Version:** 1.4.5  
 **Updated:** 2026-12-07
 
 Закрытая рабочая часть экосистемы Raymondovich. После авторизации администратора открывается каталог проектов. Сейчас в нём доступен **AI System Trader** с инструментами Bybit Market Data Downloader, Bybit Mark Price Downloader и Historical Data Bundle.
@@ -64,3 +64,12 @@ python -m pytest -q
 Публичная заглушка и hash-маршруты входа реализованы. Каталог проектов, проект AI System Trader и его три инструмента доступны только после серверной Supabase Edge Function `admin-access` с обязательной JWT-проверкой. Остальные пользователи получают отказ в доступе. Нижняя навигация отображается только внутри AI System Trader. Кнопка управления ботом отключена и не вызывает никаких внешних действий. Обновлённый Cloudflare Worker `ai-sistem-treader-share` развёрнут; общая ссылка Mark Price использует `/api/share/mark-price`, а старый Last Price контракт сохранён. Локальная выгрузка и скачивание CSV/Manifest не зависят от Worker. HTTP API торгового движка, paper trading и live execution ещё не реализованы.
 
 **Последняя регрессия:** cache-busting ключи CSS в корневом SPA и iframe entry points должны совпадать с версиями соответствующих файлов. Это проверяется тестом `tests/frontend/project-navigation.test.mjs`.
+
+
+## Historical Data Bundle v2 — разработка
+
+В ветке `feature/historical-bundle-multiexchange-spec` начато выделение общей матрицы возможностей рынка в
+`source/domain/trading/market-data/catalog.js`. Это первый реализованный
+доменный слой; текущий экран Bundle пока сохраняет прежний функциональный
+объём Bybit BTCUSDT. Поддержка пяти пар, Binance, новых интервалов и пакетного
+выбора ещё не реализована.

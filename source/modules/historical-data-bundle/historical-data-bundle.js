@@ -1,10 +1,17 @@
 /* Version: 1.3.0 */
-/* Updated: 2026-12-06 */
+/* Updated: 2026-12-07 */
+import { MARKET_DATA_CATALOG } from "../../domain/trading/market-data/catalog.js";
 "use strict";
-const BASE="https://api.bybit.com/v5/market/";
-const SYMBOL="BTCUSDT", DAY=86400000;
-const FRAMES=[{name:"15m",api:"15",ms:900000},{name:"1h",api:"60",ms:3600000}];
-const AUXILIARY=[{type:"OPEN_INTEREST",label:"Open Interest",endpoint:"open-interest",periodKey:"intervalTime",limit:200},{type:"LONG_SHORT_RATIO",label:"Long/Short Account Ratio",endpoint:"account-ratio",periodKey:"period",limit:500}];
+const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
+const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
+const FRAMES=["15m","1h"].map(name=>{
+ const interval=MARKET_DATA_CATALOG.candleIntervals.find(item=>item.id===name);
+ return {name,api:interval.bybit,ms:interval.durationMs};
+});
+const AUXILIARY=[
+ {type:"OPEN_INTEREST",label:MARKET_DATA_CATALOG.dataTypes.OPEN_INTEREST.label,endpoint:MARKET_DATA_CATALOG.dataTypes.OPEN_INTEREST.exchanges.BYBIT.endpoint,periodKey:"intervalTime",limit:200},
+ {type:"LONG_SHORT_RATIO",label:MARKET_DATA_CATALOG.dataTypes.LONG_SHORT_RATIO.label,endpoint:MARKET_DATA_CATALOG.dataTypes.LONG_SHORT_RATIO.exchanges.BYBIT.endpoint,periodKey:"period",limit:500}
+];
 const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function parseDateRange(startValue,endValue,now=Date.now()){
  const valid=value=>{if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const parsed=Date.parse(value+"T00:00:00.000Z");return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===value;};
