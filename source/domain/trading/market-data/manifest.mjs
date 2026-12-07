@@ -20,8 +20,14 @@ export function buildDatasetManifest(input) {
   const retrievedAt = requireString(input.retrievedAt, "retrievedAt");
   const csvSha256 = requireString(input.csvSha256, "csvSha256");
   if (!/^[a-f0-9]{64}$/i.test(csvSha256)) throw new TypeError("csvSha256 must be a SHA-256 hex digest");
-  if (Date.parse(start) >= Date.parse(end) || !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end))) {
-    throw new TypeError("Manifest range must be a valid non-empty UTC range");
+  const utcIso = value => /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)
+    && Number.isFinite(Date.parse(value));
+  if (!utcIso(start) || !utcIso(end) || Date.parse(start) >= Date.parse(end)) {
+    throw new TypeError("Manifest range must be a valid non-empty ISO-8601 UTC range");
+  }
+  if (!utcIso(retrievedAt)) throw new TypeError("retrievedAt must be an ISO-8601 UTC timestamp");
+  if (!Number.isSafeInteger(input.rowCount) || input.rowCount < 0) {
+    throw new TypeError("rowCount must be a non-negative safe integer");
   }
   const quality = input.quality;
   if (!quality || typeof quality !== "object" || typeof quality.complete !== "boolean") {
@@ -52,6 +58,7 @@ export function buildDatasetManifest(input) {
 export function buildBundleManifest({ retrievedAt, datasets, snapshots = [], failures = [] }) {
   requireString(retrievedAt, "retrievedAt");
   if (!Array.isArray(datasets) || datasets.length === 0) throw new TypeError("At least one dataset manifest is required");
+  if (!Array.isArray(snapshots) || !Array.isArray(failures)) throw new TypeError("snapshots and failures must be arrays");
   for (const dataset of datasets) {
     if (!dataset || !/^[a-f0-9]{64}$/i.test(String(dataset.csv_sha256 || ""))) {
       throw new TypeError("Every dataset must contain a valid csv_sha256");
