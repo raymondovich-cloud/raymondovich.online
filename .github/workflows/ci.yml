@@ -1,4 +1,4 @@
-# Bundle v2 domain-contract and CSV/ZIP32 export regression suites run in frontend-checks.
+# Bundle v2 domain-contract and CSV/ZIP32 export regression suites run in frontend-checks (including extracted loader integration).
 name: Python unit tests and frontend checks
 
 on:
