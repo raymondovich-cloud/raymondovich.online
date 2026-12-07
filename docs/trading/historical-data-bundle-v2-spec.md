@@ -698,3 +698,33 @@ Funding/event coverage проверяется отдельным механиз�
 - equal-range panel is computed independently per venue and interval.
 
 **Порядок реализации:** сначала Bybit adapter contract tests и bounded short samples по пяти symbols; затем pure planner; затем queue/orchestrator; только после этого Binance adapter и динамический UI. Не запускать многолетнюю массовую выгрузку до проверки коротких реальных выборок и полного quality audit.
+
+
+## 22. Первый контракт multi-symbol download planning (2026-12-07)
+
+Добавлен чистый модуль
+`source/modules/historical-data-bundle/download-planner.mjs` с функциями
+`buildDownloadPlan()` и `buildDownloadPlans()`.
+
+Контракт:
+- один `buildDownloadPlan` всегда относится ровно к одной бирже;
+- multi-exchange выбор возвращает отдельные планы, не общий смешанный список;
+- один точный UTC диапазон `[start,end)` переносится без изменений в каждую задачу;
+- для каждой пары symbol × data family × допустимый interval создаётся отдельный
+  job с endpoint, market type, mode и retention metadata;
+- event/snapshot families не получают искусственный candle interval;
+- интервалы проверяются по capability конкретной биржи и семейства;
+- свечные UTC-границы обязаны совпадать с границами выбранного интервала;
+- retention (например, Binance OI history 30 дней) отражается как warning и
+  не приводит к незаметному обрезанию диапазона;
+- watchlist подтверждает только локальный allowlist. Каждый adapter обязан
+  отдельно проверить наличие символа через текущий публичный metadata endpoint.
+
+Добавлен `download-planner.test.mjs` с проверками multi-symbol job expansion,
+разделения venue plans, нативных Bybit auxiliary intervals, Binance retention,
+неподдерживаемых комбинаций и границ UTC.
+
+**Ограничение:** это только детерминированный планировщик. Он не выполняет запросы,
+не создаёт очередь, не отменяет задачи и не подключён к UI. Реальный загрузчик
+по-прежнему Bybit BTCUSDT-only; Binance adapters и multi-symbol orchestration
+пока не реализованы.
