@@ -24,9 +24,6 @@ raymondovich.online/
 │   ├── agent-skill/
 │   ├── architecture/
 │   └── trading/
-  │       └── market-data/
-  │           ├── catalog.js
-  │           └── README.md
 ├── source/
 │   ├── app/
 │   │   ├── router.js
@@ -41,6 +38,9 @@ raymondovich.online/
 │   │   └── workspace-header.js
 │   ├── domain/
 │   │   └── trading/
+│   │       └── market-data/
+│   │           ├── catalog.js
+│   │           └── README.md
 │   ├── infrastructure/
 │   │   ├── auth/
 │   │   └── api/

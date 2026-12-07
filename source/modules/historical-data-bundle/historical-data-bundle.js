@@ -1,7 +1,6 @@
-/* Version: 1.3.0 */
+/* Version: 1.3.1 */
 /* Updated: 2026-12-07 */
-import { MARKET_DATA_CATALOG } from "../../domain/trading/market-data/catalog.js";
-"use strict";
+import { MARKET_DATA_CATALOG } from "../../domain/trading/market-data/catalog.js?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
