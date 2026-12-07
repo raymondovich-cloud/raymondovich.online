@@ -373,7 +373,7 @@ test("legacy Bundle delegates decimal, candle quality and manifest contracts to 
   assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/export\.mjs/);
   assert.match(source, /const csv=serializeCsv;/);
   assert.match(source, /buildLegacyBundleFiles\(items,snapshots/);
-  assert.match(source, /createZip32\\(bundleFiles\\)/);
+  assert.match(source, /createZip32\(bundleFiles\)/);
   assert.doesNotMatch(source, /function zipBundle\(files\)/);
   assert.match(source, /function parseDecimal\(value\)\{return parseDecimalExact\(value\);\}/);
   assert.match(source, /normalizeBybitCandle\(raw/);
