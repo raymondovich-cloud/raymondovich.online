@@ -61,9 +61,9 @@ export function auditDatasetPanel({
     throw new TypeError("requiredDataTypes must be a non-empty array of unique names");
   }
   if (!Array.isArray(eventDataTypes)
-    || eventDataTypes.some(type => !requiredDataTypes.includes(type))
+    || eventDataTypes.some(type => typeof type !== "string" || !type)
     || new Set(eventDataTypes).size !== eventDataTypes.length) {
-    throw new TypeError("eventDataTypes must be a unique subset of requiredDataTypes");
+    throw new TypeError("eventDataTypes must be an array of unique event family names");
   }
   if (!Array.isArray(datasets)) throw new TypeError("datasets must be an array");
 
