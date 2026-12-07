@@ -9,6 +9,7 @@ import {
   decimalEqual as decimalEqualExact,
   isDecimalString as isDecimalStringExact
 } from "../../domain/trading/market-data/decimal.mjs";
+import { normalizeBybitCandle, auditTimestampGrid } from "../../domain/trading/market-data/quality.mjs";
 
 const source = await readFile(new URL("./historical-data-bundle.js", import.meta.url), "utf8");
 
@@ -18,7 +19,7 @@ function loadFunction(startMarker, endMarker, name, request) {
   assert.notEqual(start, -1, "function start marker exists");
   assert.notEqual(end, -1, "function end marker exists");
   const code = source.slice(start, end) + `\nglobalThis.testFunction = ${name};`;
-  const context = { request, utc: (value) => new Date(value).toISOString(), sleep: async () => {}, SYMBOL: "BTCUSDT", isDecimalString: (value) => /^\d+(?:\.\d+)?$/.test(String(value)) };
+  const context = { request, utc: (value) => new Date(value).toISOString(), sleep: async () => {}, SYMBOL: "BTCUSDT", isDecimalString: (value) => /^\d+(?:\.\d+)?$/.test(String(value)), normalizeBybitCandle, auditTimestampGrid };
   vm.runInNewContext(code, context);
   return context.testFunction;
 }
@@ -336,7 +337,9 @@ test("Premium Index Price accepts negative OHLC values while preserving OHLC ord
     decimalCompare: (a, b) => {
       const left = Number(a), right = Number(b);
       return left < right ? -1 : left > right ? 1 : 0;
-    }
+    },
+    normalizeBybitCandle,
+    auditTimestampGrid
   };
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testCandles = candles;", context);
   const result = await context.testCandles("PREMIUM_INDEX_PRICE", { name: "15m", api: "15", ms: 900000 }, 900000, 1800000, () => {});
