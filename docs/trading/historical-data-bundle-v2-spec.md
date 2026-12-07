@@ -594,3 +594,35 @@ Legacy aggregation перенесена в `source/domain/trading/market-data/ag
 подтверждает реальную доступность Bybit из браузера пользователя, CORS, региональные
 ограничения, rate limits или фактическую полноту исторических данных. Для этого
 нужен отдельный короткий read-only запуск из разрешённой пользовательской среды.
+
+
+## 21. Выделение сборки Bundle artifact (2026-12-07)
+
+Финальная сборка Bundle вынесена из DOM-модуля в
+`source/modules/historical-data-bundle/bundle-artifact.mjs`.
+
+Функция `buildLegacyBundleArtifact()` принимает уже нормализованные datasets и
+current snapshots, после чего детерминированно формирует:
+
+- аудит обязательных Last/Mark панелей 15m и 1h;
+- независимое сравнение timestamp grid Last/Mark и optional Index/Premium;
+- явный Funding integrity/coverage summary и warning;
+- общий Bundle manifest с количеством наборов, failure records и SHA-256 каждого
+  экспортируемого файла;
+- неизменённый legacy набор ZIP entries и ZIP32 архив.
+
+В браузерном загрузчике сохранены сетевой сбор данных, построение CSV и получение
+current Instrument Metadata/Risk Limit snapshots. Сборка manifest/ZIP делегируется
+новому чистому модулю. Это позволяет отдельно тестировать точное содержимое архива
+без DOM и сетевых запросов.
+
+`bundle-artifact.test.mjs` строит пакет из пяти fixture datasets, извлекает все
+ZIP entries, разбирает вложенный общий manifest и повторно считает SHA-256 по
+точным байтам каждого файла. Отдельный негативный тест подтверждает, что неполная
+Last/Mark панель не получает статус complete, даже если ZIP продолжает содержать
+пять обязательных legacy datasets.
+
+**Граница проверки:** headless Chrome smoke с mocked Bybit responses проверяет
+браузерный runtime и загрузку ZIP; pure integration test проверяет manifest,
+entry layout и hashes. Ни один из них не подтверждает реальную доступность Bybit,
+CORS или полноту исторических данных.
