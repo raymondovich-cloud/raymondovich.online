@@ -351,15 +351,15 @@ test("funding rejects malformed rate values in its quality counters", async () =
 });
 
 
-test("legacy Bundle runs shared Last/Mark dataset panel audits for 15m and 1h", () => {
-  assert.match(source, /auditDatasetPanel/);
-  assert.match(source, /const panelAudits=FRAMES\.map/);
+test("legacy Bundle delegates 15m/1h candle panel audits to the tested adapter", () => {
+  assert.match(source, /auditLegacyBundlePanels/);
+  assert.match(source, /const panelAudits=auditLegacyBundlePanels/);
   assert.match(source, /requiredDataTypes:\["LAST_PRICE","MARK_PRICE"\]/);
-  assert.match(source, /eventDataTypes:\["FUNDING_RATE"\]/);
+  assert.doesNotMatch(source, /eventDataTypes:\["FUNDING_RATE"\]/);
   assert.match(source, /dataset_panel_audits:panelAudits/);
   assert.match(source, /panelOptionalFailures=panelAudits\.flatMap/);
   assert.match(source, /panelRequiredFailures=panelAudits\.flatMap/);
-  assert.match(source, /rows:data\.rows/);
+  assert.match(source, /from "\.\/panel-adapter\.mjs/);
 });
 
 test("legacy Bundle delegates decimal, candle quality and manifest contracts to the shared domain", () => {
