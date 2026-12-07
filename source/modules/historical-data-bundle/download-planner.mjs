@@ -87,7 +87,7 @@ export function buildDownloadPlan({
     const definition = catalog.dataTypes?.[dataType];
     if (!definition) throw new TypeError("Unknown data type: " + dataType);
     const capability = getDatasetCapability(exchangeId, dataType);
-    if (!capability.supported) {
+    if (!capability.supported && capability.reason !== "interval_required") {
       throw new TypeError(dataType + " is unsupported on " + exchangeId + ": " + capability.reason);
     }
     const intervals = requireIntervals(intervalsByDataType, dataType, capability.mode);
@@ -117,7 +117,7 @@ export function buildDownloadPlan({
           throw new TypeError(item.dataType + " " + interval + " is unsupported on " + exchangeId
             + ": " + capability.reason);
         }
-        const duration = interval === null ? null
+        const duration = interval === null || item.capability.mode !== "candles" ? null
           : catalog.candleIntervals.find(candidate => candidate.id === interval)?.durationMs;
         if (duration !== null && (!Number.isSafeInteger(duration)
           || range.start_ms % duration !== 0 || range.end_exclusive_ms % duration !== 0)) {
