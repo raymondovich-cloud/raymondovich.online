@@ -20,8 +20,13 @@ export function buildDatasetManifest(input) {
   const retrievedAt = requireString(input.retrievedAt, "retrievedAt");
   const csvSha256 = requireString(input.csvSha256, "csvSha256");
   if (!/^[a-f0-9]{64}$/i.test(csvSha256)) throw new TypeError("csvSha256 must be a SHA-256 hex digest");
-  const utcIso = value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)
-    && Number.isFinite(Date.parse(value));
+  const utcIso = value => {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false;
+    const parsed = Date.parse(value);
+    if (!Number.isFinite(parsed)) return false;
+    const canonical = new Date(parsed).toISOString();
+    return canonical === value || canonical.replace(".000Z", "Z") === value;
+  };
   if (!utcIso(start) || !utcIso(end) || Date.parse(start) >= Date.parse(end)) {
     throw new TypeError("Manifest range must be a valid non-empty ISO-8601 UTC range");
   }
@@ -57,6 +62,11 @@ export function buildDatasetManifest(input) {
  */
 export function buildBundleManifest({ retrievedAt, datasets, snapshots = [], failures = [] }) {
   requireString(retrievedAt, "retrievedAt");
+  const parsedRetrievedAt = Date.parse(retrievedAt);
+  const canonicalRetrievedAt = Number.isFinite(parsedRetrievedAt) ? new Date(parsedRetrievedAt).toISOString() : "";
+  if (!canonicalRetrievedAt || (canonicalRetrievedAt !== retrievedAt && canonicalRetrievedAt.replace(".000Z", "Z") !== retrievedAt)) {
+    throw new TypeError("retrievedAt must be a valid ISO-8601 UTC timestamp");
+  }
   if (!Array.isArray(datasets) || datasets.length === 0) throw new TypeError("At least one dataset manifest is required");
   if (!Array.isArray(snapshots) || !Array.isArray(failures)) throw new TypeError("snapshots and failures must be arrays");
   for (const dataset of datasets) {
