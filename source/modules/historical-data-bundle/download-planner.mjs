@@ -39,6 +39,7 @@ function retentionInfo(retentionDays, range, asOfMs) {
     days: retentionDays,
     earliest_possible_start_ms: earliestPossibleStartMs,
     requested_start_within_window: range.start_ms >= earliestPossibleStartMs,
+    requested_range_overlaps_window: range.end_exclusive_ms > earliestPossibleStartMs,
     warning: range.start_ms < earliestPossibleStartMs
       ? "Requested range begins before the catalogued provider retention window; do not assume older observations are available."
       : null
@@ -201,7 +202,9 @@ export function buildDownloadPlans({ exchanges, ...selection }) {
   if (new Set(selectedExchanges).size !== selectedExchanges.length) {
     throw new TypeError("exchanges must not contain duplicate venue identifiers");
   }
-  const plans = selectedExchanges.map(exchange => buildDownloadPlan({ ...selection, exchange }));
+  const asOfMs = selection.asOfMs ?? Date.now();
+  const plans = selectedExchanges.map(exchange =>
+    buildDownloadPlan({ ...selection, asOfMs, exchange }));
   return {
     schema_version: 1,
     plans,
