@@ -516,3 +516,21 @@ Funding — event stream без фиксированной candle grid. Отсу
 Добавлен `export.test.mjs` с проверками CSV, ZIP local/central directory, UTF-8 имён, обязательных файлов Bundle и отказа на unsafe/duplicate ZIP entries. CI дополнен syntax check и запуском этого теста.
 
 **Ограничения:** ZIP остаётся без сжатия и без ZIP64; лимиты размера и памяти браузера остаются существенными. Этот шаг не делает пакетный multi-symbol export готовым и не меняет формат CSV/папок текущего Bundle. Полный CI run `47813987727` завершился `success` на commit `9afda28628586e8741cc58b2554469dad7960eb4`: Python unit tests, frontend syntax/security checks, catalog/core/export/legacy Bundle regression suites и navigation tests прошли. CI не проверяет фактические сетевые запросы к биржам и поведение на реальных объёмах памяти браузера.
+
+
+## 19. Извлечение агрегации 15m → 1h (2026-12-07)
+
+Legacy aggregation перенесена в `source/domain/trading/market-data/aggregation.mjs`.
+Функция `aggregate15mTo1h` использует общие Decimal-примитивы для high/low и
+суммирования Last Price volume. Legacy loader вызывает её через тонкую функцию-
+адаптер, сохраняя прежний формат строк и семантику поля `aggregation_valid`.
+
+Неполная группа, дублирующий timestamp или исходная строка с `_valid=false`
+не превращаются в валидный час: группа остаётся в результате с
+`aggregation_valid=false`. Пропущенные свечи не создаются. Mark Price не получает
+искусственные volume-поля.
+
+Добавлены тесты точного реального regression-вектора BTCUSDT, проверки неполных,
+дублирующихся и невалидных групп, а также проверки некорректного входа. Новый
+тестовый модуль включён в CI. Следующая проверка — полный CI на актуальном commit;
+Binance и multi-symbol работа пока не начинается.
