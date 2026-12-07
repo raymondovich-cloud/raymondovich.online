@@ -42,6 +42,7 @@ test("fixed UTC grid audit reports missing, duplicate and out-of-range timestamp
   assert.equal(result.duplicates, 1);
   assert.equal(result.out_of_range, 1);
   assert.equal(result.complete, false);
+  assert.equal(result.monotonic, false);
   assert.deepEqual(result.missing_samples_ms, [1800000]);
 });
 
