@@ -29,7 +29,7 @@ export function aggregate15mTo1h(rows, dataType, symbol) {
     const high = sorted.reduce((best, row) => !best || decimalCompare(row.high, best) > 0 ? row.high : best, "");
     const low = sorted.reduce((best, row) => !best || decimalCompare(row.low, best) < 0 ? row.low : best, "");
     return {
-      timestamp: new Date(hourStart).toISOString(),
+      timestamp: new Date(hourStart).toISOString().replace(".000Z", "Z"),
       timestamp_ms: hourStart,
       symbol,
       interval: "1h",
