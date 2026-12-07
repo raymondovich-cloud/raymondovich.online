@@ -1,4 +1,4 @@
-/* Version: 1.0.0 */
+/* Version: 1.0.1 */
 /* Updated: 2026-12-07 */
 "use strict";
 
@@ -160,8 +160,10 @@ export const MARKET_DATA_CATALOG = deepFreeze({
 
 export function getDatasetCapability(exchange, dataType, interval = null) {
   const exchangeId = String(exchange || "").toUpperCase();
-  const definition = MARKET_DATA_CATALOG.dataTypes[dataType];
-  if (!MARKET_DATA_CATALOG.exchanges[exchangeId]) {
+  const definition = typeof dataType === "string" && Object.hasOwn(MARKET_DATA_CATALOG.dataTypes, dataType)
+    ? MARKET_DATA_CATALOG.dataTypes[dataType]
+    : null;
+  if (!Object.hasOwn(MARKET_DATA_CATALOG.exchanges, exchangeId)) {
     return { supported: false, reason: "unknown_exchange", availableIntervals: [] };
   }
   if (!definition) {

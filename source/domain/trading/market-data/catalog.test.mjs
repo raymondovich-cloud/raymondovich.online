@@ -65,4 +65,6 @@ test("unknown exchange, data type, and missing intervals fail closed", () => {
   assert.equal(getDatasetCapability("BYBIT", "UNKNOWN", "1h").reason, "unknown_data_type");
   assert.equal(getDatasetCapability("BYBIT", "LAST_PRICE").reason, "interval_required");
   assert.equal(getDatasetCapability("BYBIT", "TAKER_BUY_SELL_VOLUME", "1h").reason, "unsupported_exchange");
+  assert.equal(getDatasetCapability("__proto__", "LAST_PRICE", "1h").reason, "unknown_exchange");
+  assert.equal(getDatasetCapability("BYBIT", "__proto__", "1h").reason, "unknown_data_type");
 });
