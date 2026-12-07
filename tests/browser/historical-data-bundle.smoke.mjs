@@ -100,7 +100,7 @@ try {
     const result = await send("Runtime.evaluate", {
       expression, returnByValue: true, awaitPromise: true
     });
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || "Browser evaluation failed");
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || "Browser evaluation failed");
     return result.result?.value;
   };
 
