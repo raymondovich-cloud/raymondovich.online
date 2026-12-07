@@ -223,3 +223,21 @@ test("optional Funding is audited as an event stream without blocking candle fam
   assert.equal(result.event_coverage_verified, null);
   assert.ok(result.optional_failures.some(item => item.reasons?.includes("event_historical_coverage_unverified")));
 });
+
+test("optional Funding family does not report required-event coverage as failed", () => {
+  const funding = dataset({
+    dataType: "FUNDING_RATE", timestamps: [startMs + 100],
+    quality: { complete: false, integrity_valid: true }
+  });
+  const result = auditDatasetPanel({
+    ...baseOptions, eventDataTypes: ["FUNDING_RATE"],
+    datasets: [
+      dataset({ dataType: "LAST_PRICE" }), dataset({ dataType: "MARK_PRICE" }),
+      dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }),
+      dataset({ symbol: "ETHUSDT", dataType: "MARK_PRICE" }), funding
+    ]
+  });
+  assert.equal(result.complete, true);
+  assert.equal(result.event_coverage_verified, null);
+  assert.ok(result.optional_failures.some(item => item.reasons?.includes("event_historical_coverage_unverified")));
+});
