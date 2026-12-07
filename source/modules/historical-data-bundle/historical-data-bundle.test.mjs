@@ -14,6 +14,7 @@ import {
   isDecimalInRange, isValidFundingRate
 } from "../../domain/trading/market-data/quality.mjs";
 import { createZip32, buildLegacyBundleFiles } from "../../domain/trading/market-data/export.mjs";
+import { aggregate15mTo1h } from "../../domain/trading/market-data/aggregation.mjs";
 
 const source = await readFile(new URL("./historical-data-bundle.js", import.meta.url), "utf8");
 
@@ -107,28 +108,7 @@ test("shared legacy Bundle builder exports five CSVs, five manifests, two snapsh
   assert.throws(() => buildLegacyBundleFiles(datasets.map(({ filename, ...item }) => item), snapshots, "{}"), /имя CSV-файла/);
 });
 
-test("real Bybit Last Price hour is not rejected because of binary floating-point volume summation", () => {
-  // Regression vector extracted from the user-provided BTCUSDT bundle (2026-11-29 13:00 UTC).
-  const start = source.indexOf("function parseDecimal(");
-  const end = source.indexOf("\nfunction showResult(", start);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  const context = {
-    Map,
-    SYMBOL: "BTCUSDT",
-    utc: (value) => new Date(value).toISOString(),
-    parseDecimalExact,
-    decimalCompareExact,
-    decimalSumExact,
-    decimalEqualExact,
-    isDecimalStringExact
-  };
-  vm.runInNewContext(
-    source.slice(start, end) +
-      "\nglobalThis.testAggregate15m = aggregate15m;\nglobalThis.testDecimalEqual = decimalEqual;",
-    context
-  );
-
+test("legacy real Bybit Last Price hour regression vector remains exact", () => {
   const startTime = Date.parse("2026-11-29T13:00:00Z");
   const candles = [
     ["58930.6", "59029.4", "58824", "58866", "430.022", "25348350.8449"],
@@ -141,18 +121,15 @@ test("real Bybit Last Price hour is not rejected because of binary floating-poin
     open: values[0], high: values[1], low: values[2], close: values[3],
     base_volume: values[4], quote_volume: values[5], _valid: true
   }));
-  const aggregated = context.testAggregate15m({ rows }, "LAST_PRICE")[0];
-
+  const aggregated = aggregate15mTo1h(rows, "LAST_PRICE", "BTCUSDT")[0];
   assert.equal(aggregated.aggregation_valid, "true");
   assert.equal(aggregated.base_volume, "10203.567");
   assert.equal(aggregated.quote_volume, "608236520.5593");
-  assert.equal(context.testDecimalEqual(aggregated.quote_volume, "608236520.5593"), true);
+  assert.equal(decimalEqualExact(aggregated.quote_volume, "608236520.5593"), true);
 
-  // The former Number-based summation produced 608236520.5593001 and failed the 1e-8 threshold.
   const formerFloatSum = rows.reduce((sum, row) => sum + Number(row.quote_volume), 0);
   assert.ok(Math.abs(formerFloatSum - Number("608236520.5593")) > 1e-8);
 });
-
 
 test("Bundle has ZIP-only combined export and no share-link workflow", async () => {
   const html = await readFile(new URL("../../../tools/historical-data-bundle/index.html", import.meta.url), "utf8");
@@ -371,6 +348,8 @@ test("legacy Bundle delegates decimal, candle quality and manifest contracts to 
   assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/quality\.mjs/);
   assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/manifest\.mjs/);
   assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/export\.mjs/);
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/aggregation\.mjs/);
+  assert.match(source, /aggregate15mTo1h\(data\.rows,type,SYMBOL\)/);
   assert.match(source, /const csv=serializeCsv;/);
   assert.match(source, /buildLegacyBundleFiles\(items,snapshots/);
   assert.match(source, /createZip32\(bundleFiles\)/);
