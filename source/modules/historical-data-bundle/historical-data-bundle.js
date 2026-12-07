@@ -202,8 +202,8 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
  bundleManifest.dataset_count=bundleIndex.dataset_count;
  bundleManifest.failures=bundleIndex.failures;
  const bundleManifestText=JSON.stringify(bundleManifest,null,2);
- const bundleFiles=buildBundleFiles(items,snapshots,bundleManifestText);
- const archive=zipBundle(bundleFiles);
+ const bundleFiles=buildLegacyBundleFiles(items,snapshots,bundleManifestText);
+ const archive=createZip32(bundleFiles);
  const downloadBundle=document.createElement("button");downloadBundle.type="button";downloadBundle.className="primary";downloadBundle.textContent="Скачать весь Bundle одним ZIP-файлом";downloadBundle.addEventListener("click",()=>saveBinary("BTCUSDT_historical_bundle.zip",archive));$("resultList").prepend(downloadBundle);
  $("results").hidden=false;$("status").textContent="Загружено наборов: "+items.length+". Last/Mark 15m timestamp "+(alignment?"совпадают.":"НЕ совпадают.")+(optionalFailures.length?" Опциональные источники не загружены: "+optionalFailures.map(x=>x.source+" "+x.interval).join(", ")+".":"")+" Добавлены текущие снимки Instrument Metadata и Risk Limit (не исторические значения). ZIP и отдельные CSV/Manifest готовы.";
  }catch(e){$("status").textContent="ОШИБКА: "+e.message+"\nНабор не считается полностью проверенным.";$("status").classList.add("bad");$("results").hidden=false;}finally{button.disabled=false;}
