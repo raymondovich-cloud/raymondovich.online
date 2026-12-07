@@ -626,3 +626,12 @@ Last/Mark панель не получает статус complete, даже е�
 браузерный runtime и загрузку ZIP; pure integration test проверяет manifest,
 entry layout и hashes. Ни один из них не подтверждает реальную доступность Bybit,
 CORS или полноту исторических данных.
+
+
+### 20.1 UTC range serialization compatibility
+
+Panel audit compares `requested_start` and `requested_end` by exact UTC
+millisecond instant. Both canonical ISO forms `YYYY-MM-DDTHH:mm:ssZ` and
+`YYYY-MM-DDTHH:mm:ss.000Z` are accepted as the same instant; timezone-offset
+representations are rejected. This avoids false incomplete-panel results when
+the legacy loader serializes whole-second UTC timestamps without `.000`.
