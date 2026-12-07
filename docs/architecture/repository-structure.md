@@ -33,7 +33,7 @@ raymondovich.online/
 │   │   ├── ai-traders/
 │   │   ├── market-data-downloader/
 │   │   ├── mark-price-downloader/
-│   │   ├── historical-data-bundle/        # legacy Bundle + planner, panel adapter/artifact + tests
+│   │   ├── historical-data-bundle/        # legacy Bundle + planner, orchestrator, panel adapter/artifact + tests
 │   │   ├── bottom-navigation.js
 │   │   └── workspace-header.js
 │   ├── domain/
@@ -60,7 +60,7 @@ raymondovich.online/
 - `source/app`: маршрутизация, lifecycle приложения, защита маршрутов и композиция экранов.
 - `source/modules/projects`: каталог доступных проектов; не содержит бизнес-логику торговой системы.
 - `source/modules/ai-traders`: интерфейс рабочей области AI System Trader.
-- `source/modules/market-data-downloader`, `source/modules/mark-price-downloader` и `source/modules/historical-data-bundle`: интерфейсные оболочки инструментов проекта. В Historical Bundle `download-planner.mjs` строит venue-isolated job plans, `panel-adapter.mjs` переводит legacy `items[]` в общий свечной panel audit, а `bundle-artifact.mjs` собирает manifest и ZIP32 без DOM/сети; модули имеют отдельные тесты.
+- `source/modules/market-data-downloader`, `source/modules/mark-price-downloader` и `source/modules/historical-data-bundle`: интерфейсные оболочки инструментов проекта. В Historical Bundle `download-planner.mjs` строит venue-isolated job plans, `download-orchestrator.mjs` управляет bounded queue/cancellation через injected adapter, `panel-adapter.mjs` переводит legacy `items[]` в общий свечной panel audit, а `bundle-artifact.mjs` собирает manifest и ZIP32 без DOM/сети; модули имеют отдельные тесты.
 - `source/modules/bottom-navigation.js`: навигация внутри AI System Trader; не подключать её к каталогу проектов или публичным страницам.
 - `source/design-sistem`: стили и визуальные компоненты.
 - `source/domain/trading`: торговая предметная область; `market-data/catalog.js` — общий каталог возможностей и ограничений источников данных, `panel.mjs` — независимый аудит полноты и согласованности исторической панели.
