@@ -477,3 +477,8 @@ Capability matrix остаётся **не подтверждённой**. Реа
 Legacy CSV columns, filenames, ZIP entry layout, download workflow, Bybit-only BTCUSDT scope and existing snapshots remain unchanged.
 
 **Ограничение:** интеграция покрывает текущие candle/funding/OI/L-S выгрузки, но не означает готовность Bundle v2. Нет Binance adapters, пятисимвольного UI, пяти интервалов и multi-exchange planner. Полный regression CI должен пройти на актуальном commit перед следующим шагом.
+
+
+### Дополнение к Manifest для Funding events
+
+Funding — event stream без фиксированной candle grid. Отсутствие дублей и некорректных ставок подтверждает только integrity полученных событий, но не полноту исторического покрытия. Поэтому общий `quality.complete` для Funding остаётся `false`, пока полнота не подтверждена отдельным проверяемым расписанием/источником; `quality.integrity_valid` сохраняет результат проверки самих полученных записей. Нельзя подменять отсутствие ошибки доказательством полноты.
