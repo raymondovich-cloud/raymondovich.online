@@ -12,6 +12,7 @@ import {
  normalizeBybitCandle,
  auditTimestampGrid
 } from "../../domain/trading/market-data/quality.mjs?v=1.0.0";
+import { buildDatasetManifest, buildBundleManifest } from "../../domain/trading/market-data/manifest.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
@@ -33,6 +34,19 @@ function parseDateRange(startValue,endValue,now=Date.now()){
  return {start,end};
 }
 const utc=ms=>new Date(ms).toISOString().replace(".000Z","Z");
+function applyManifestContract(manifest,dataType,interval){
+ const qualityComplete=typeof manifest.quality.complete==="boolean"
+  ?manifest.quality.complete
+  :manifest.quality.integrity_valid===true;
+ const validated=buildDatasetManifest({
+  exchange:"Bybit",marketType:"linear",symbol:SYMBOL,dataType,interval,
+  endpoint:manifest.endpoint,start:manifest.requested_start,end:manifest.requested_end,
+  retrievedAt:manifest.retrieved_at,rowCount:manifest.row_count,
+  quality:{...manifest.quality,complete:qualityComplete},csvSha256:manifest.csv_sha256
+ });
+ Object.assign(manifest,validated);
+}
+
 const esc=v=>{const s=String(v??"");return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 const csv=(cols,rows)=>[cols.join(","),...rows.map(r=>cols.map(c=>esc(r[c])).join(","))].join("\r\n");
 async function hash(value){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
@@ -186,7 +200,7 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
  else{const frame=FRAMES.find(f=>f.name===frameName),sourceFrame=frameName==="1h"?FRAMES[0]:frame; if(frameName==="1h"){if(!raw15[type])throw Error("Отсутствует исходный 15m набор для проверки 1h");data=await candles(type,frame,datasetStart,datasetEnd,p=>$("status").textContent=type+" 1h · страница "+p);const aggregated=aggregate15m(raw15[type],type),byTime=new Map(aggregated.map(r=>[r.timestamp_ms,r]));let mismatches=0;for(const row of data.rows){const a=byTime.get(row.timestamp_ms);const mismatch=!a||a.aggregation_valid!=="true"||["open","high","low","close"].some(k=>!decimalEqual(a[k],row[k]))||(type==="LAST_PRICE"&&["base_volume","quote_volume"].some(k=>!decimalEqual(a[k],row[k])));row.aggregation_valid=String(!mismatch);if(mismatch){mismatches++;row.quality_status="invalid";}}data.aggregation_mismatches=mismatches;data.invalid+=mismatches;}else{data=await candles(type,sourceFrame,datasetStart,datasetEnd,p=>$("status").textContent=type+" 15m · страница "+p);raw15[type]=data;}rows=data.rows;complete=data.missing===0&&data.duplicates===0&&data.invalid===0&&data.out_of_range===0&&rows.length===data.expected;}
  const columns=frameName==="funding"?["timestamp","timestamp_ms","symbol","funding_rate","rate_valid"]:["timestamp","timestamp_ms","symbol","interval","price_type","open","high","low","close",...(type==="LAST_PRICE"?["base_volume","quote_volume"]:[]),...(frameName==="1h"?["aggregation_valid"]:[]),"ohlc_valid","quality_status"];
  const content="\uFEFF"+csv(columns,rows),manifest={schema_version:1,exchange:"Bybit",api_version:"V5",endpoint:frameName==="funding"?"/v5/market/funding/history":type==="MARK_PRICE"?"/v5/market/mark-price-kline":type==="INDEX_PRICE"?"/v5/market/index-price-kline":type==="PREMIUM_INDEX_PRICE"?"/v5/market/premium-index-price-kline":"/v5/market/kline",category:"linear",symbol:SYMBOL,price_type:type,interval:frameName==="funding"?null:frameName,range_semantics:"[start, end)",requested_start:utc(datasetStart),requested_end:utc(datasetEnd),retrieved_at:new Date().toISOString(),row_count:rows.length,quality:{expected:data.expected,received:rows.length,missing:data.missing,duplicates:data.duplicates,invalid:data.invalid,out_of_range:data.out_of_range,complete,integrity_valid:frameName==="funding"?(data.duplicates===0&&data.out_of_range===0&&data.invalid===0):undefined},...(frameName==="funding"?{observed_interval_hours:data.interval_hours}:{}),csv_sha256:await hash(content)};
- const item={key:SYMBOL+" "+type+" "+frameName,filename:SYMBOL+"_"+type.toLowerCase()+"_"+frameName+".csv",rows,csv:content,manifest,complete,expected:data.expected,duplicates:data.duplicates,out_of_range:data.out_of_range,invalid:data.invalid||0,missing:data.missing};
+ applyManifestContract(manifest,type,frameName==="funding"?null:frameName);const item={key:SYMBOL+" "+type+" "+frameName,filename:SYMBOL+"_"+type.toLowerCase()+"_"+frameName+".csv",rows,csv:content,manifest,complete,expected:data.expected,duplicates:data.duplicates,out_of_range:data.out_of_range,invalid:data.invalid||0,missing:data.missing};
  items.push({filename:item.filename,symbol:SYMBOL,interval:frameName,price_type:type,expected:item.expected,received:rows.length,missing:item.missing,duplicates:item.duplicates,invalid_count:item.invalid,out_of_range:item.out_of_range,start:utc(datasetStart),end:utc(datasetEnd),csv:content,manifest});showResult(item);n++;$("progress").value=n/13*100;
  }catch(error){if(!optional)throw error;optionalFailures.push({source:type,interval:frameName,error:error.message});n++;$("progress").value=n/13*100;}}
  for(const cfg of AUXILIARY){for(const frame of FRAMES){try{
@@ -195,7 +209,7 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   const complete=data.missing===0&&data.duplicates===0&&data.invalid===0&&data.out_of_range===0&&data.rows.length===data.expected;
   const columns=cfg.type==="OPEN_INTEREST"?["timestamp","timestamp_ms","symbol","interval","open_interest","single_open_interest","quality_status"]:["timestamp","timestamp_ms","symbol","interval","buy_ratio","sell_ratio","quality_status"];
   const content="\uFEFF"+csv(columns,data.rows),manifest={schema_version:1,exchange:"Bybit",api_version:"V5",endpoint:"/v5/market/"+cfg.endpoint,category:"linear",symbol:SYMBOL,source_type:cfg.type,interval:frame.name,range_semantics:"[start, end)",requested_start:utc(start),requested_end:utc(end),retrieved_at:new Date().toISOString(),row_count:data.rows.length,quality:{expected:data.expected,received:data.rows.length,missing:data.missing,duplicates:data.duplicates,invalid:data.invalid,out_of_range:data.out_of_range,complete},csv_sha256:await hash(content)};
-  const item={key:SYMBOL+" "+cfg.label+" "+frame.name,filename:SYMBOL+"_"+cfg.type.toLowerCase()+"_"+frame.name+".csv",rows:data.rows,csv:content,manifest,complete,expected:data.expected,duplicates:data.duplicates,out_of_range:data.out_of_range,invalid:data.invalid,missing:data.missing};
+  applyManifestContract(manifest,cfg.type,frame.name);const item={key:SYMBOL+" "+cfg.label+" "+frame.name,filename:SYMBOL+"_"+cfg.type.toLowerCase()+"_"+frame.name+".csv",rows:data.rows,csv:content,manifest,complete,expected:data.expected,duplicates:data.duplicates,out_of_range:data.out_of_range,invalid:data.invalid,missing:data.missing};
   items.push({filename:item.filename,symbol:SYMBOL,interval:frame.name,price_type:cfg.type,expected:item.expected,received:data.rows.length,missing:data.missing,duplicates:data.duplicates,invalid_count:data.invalid,out_of_range:data.out_of_range,start:utc(start),end:utc(end),csv:content,manifest});
   showResult(item);n++;$("progress").value=n/13*100;
  }catch(error){optionalFailures.push({source:cfg.type,interval:frame.name,error:error.message});n++;$("progress").value=n/13*100;}}}
@@ -210,6 +224,14 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   instrument_metadata:{filename:"instrument-metadata.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.instrumentMetadata.retrieved_at,endpoint:snapshots.instrumentMetadata.endpoint,sha256:snapshots.instrumentMetadata.sha256,historical_values_for_requested_range:false},
   risk_limit:{filename:"risk-limit.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.riskLimit.retrieved_at,endpoint:snapshots.riskLimit.endpoint,sha256:snapshots.riskLimit.sha256,historical_values_for_requested_range:false}
  },files:await Promise.all(payloadFiles.map(async file=>({filename:file.name,sha256:await hash(file.content)})))};
+ const bundleIndex=buildBundleManifest({
+  retrievedAt:bundleManifest.retrieved_at,
+  datasets:items.map(item=>item.manifest),
+  snapshots:[snapshots.instrumentMetadata,snapshots.riskLimit].map(snapshot=>({endpoint:snapshot.endpoint,retrieved_at:snapshot.retrieved_at,sha256:snapshot.sha256})),
+  failures:optionalFailures
+ });
+ bundleManifest.dataset_count=bundleIndex.dataset_count;
+ bundleManifest.failures=bundleIndex.failures;
  const bundleManifestText=JSON.stringify(bundleManifest,null,2);
  const bundleFiles=buildBundleFiles(items,snapshots,bundleManifestText);
  const archive=zipBundle(bundleFiles);
