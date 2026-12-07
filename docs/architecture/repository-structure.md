@@ -65,5 +65,6 @@ raymondovich.online/
 - `source/design-sistem`: стили и визуальные компоненты.
 - `source/domain/trading`: торговая предметная область; `market-data/catalog.js` — общий каталог возможностей и ограничений источников данных, `panel.mjs` — независимый аудит полноты и согласованности исторической панели.
 - `source/infrastructure`: Auth и API-клиенты.
+- `tests/browser/historical-data-bundle.smoke.mjs`: headless Chrome integration smoke для legacy Bundle с мокированными Bybit V5 ответами; не является проверкой live API-доступности.
 - `services/trading-engine`: Python-движок и его тесты.
 - `services/market-data-share`: Cloudflare Worker для временного обмена датасетами.
