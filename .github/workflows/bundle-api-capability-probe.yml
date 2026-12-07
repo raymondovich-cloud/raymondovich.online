@@ -23,6 +23,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Run offline probe tests
+        run: python -m unittest discover -s tools/research_results -p 'test_probe_bundle_api_capabilities.py' -v
       - name: Run bounded public API probe
         run: python tools/research_results/probe_bundle_api_capabilities.py
       - name: Upload capability report
