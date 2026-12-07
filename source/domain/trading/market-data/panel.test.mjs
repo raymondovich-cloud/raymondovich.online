@@ -51,7 +51,7 @@ test("panel accepts complete equal-range datasets for every symbol and required 
   });
 });
 
-test("panel rejects missing datasets, unequal range, gaps, duplicates and invalid quality", () => {
+test("panel rejects gaps, duplicates and invalid dataset identity", () => {
   const result = auditDatasetPanel({
     ...baseOptions,
     datasets: [
@@ -62,7 +62,6 @@ test("panel rejects missing datasets, unequal range, gaps, duplicates and invali
     ]
   });
   assert.equal(result.complete, false);
-  assert.ok(result.failures.some(item => item.reason === "required_dataset_missing"));
   assert.ok(result.failures.some(item => item.reasons?.includes("missing_candles")));
   assert.ok(result.failures.some(item => item.reasons?.includes("duplicates_present")));
   assert.ok(result.failures.some(item => item.reasons?.includes("exchange_mismatch")));
@@ -156,4 +155,19 @@ test("empty Funding stream cannot pass as a complete required event family", () 
   });
   assert.equal(result.complete, false);
   assert.equal(result.failures.filter(item => item.reasons?.includes("event_stream_empty")).length, 2);
+});
+
+test("panel rejects an absent required symbol and family combination", () => {
+  const result = auditDatasetPanel({
+    ...baseOptions,
+    datasets: [
+      dataset({ dataType: "LAST_PRICE" }),
+      dataset({ dataType: "MARK_PRICE" }),
+      dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" })
+    ]
+  });
+  assert.equal(result.complete, false);
+  assert.ok(result.failures.some(item =>
+    item.key === "ETHUSDT/MARK_PRICE/15m" && item.reason === "required_dataset_missing"
+  ));
 });
