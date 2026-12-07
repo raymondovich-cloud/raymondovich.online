@@ -17,6 +17,7 @@ import {
 } from "../../domain/trading/market-data/quality.mjs?v=1.0.0";
 import { buildDatasetManifest, buildBundleManifest } from "../../domain/trading/market-data/manifest.mjs?v=1.0.0";
 import { serializeCsv, createZip32, buildLegacyBundleFiles } from "../../domain/trading/market-data/export.mjs?v=1.0.0";
+import { aggregate15mTo1h } from "../../domain/trading/market-data/aggregation.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
@@ -140,14 +141,8 @@ async function auxiliarySeries(kind,frame,start,end,onPage){
  return {rows,expected,missing,duplicates,out_of_range:out,pages,invalid};
 }
 
-function aggregate15m(data,type){
- const map=new Map();for(const r of data.rows){const key=Math.floor(r.timestamp_ms/3600000)*3600000;if(!map.has(key))map.set(key,[]);map.get(key).push(r);}
- return [...map.entries()].sort((a,b)=>a[0]-b[0]).map(([t,rs])=>{
-  const sorted=rs.sort((a,b)=>a.timestamp_ms-b.timestamp_ms),complete=sorted.length===4&&sorted.every((r,i)=>r.timestamp_ms===t+i*900000&&r._valid!==false),first=sorted[0],last=sorted.at(-1);
-  const high=sorted.reduce((best,r)=>!best||decimalCompare(r.high,best)>0?r.high:best,""),low=sorted.reduce((best,r)=>!best||decimalCompare(r.low,best)<0?r.low:best,"");
-  return {timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:"1h",price_type:type,open:first?.open??"",high,low,close:last?.close??"",...(type==="LAST_PRICE"?{base_volume:decimalSum(sorted.map(r=>r.base_volume)),quote_volume:decimalSum(sorted.map(r=>r.quote_volume))}:{}),aggregation_valid:String(complete)};
- });
-}
+function aggregate15m(data,type){return aggregate15mTo1h(data.rows,type,SYMBOL);}
+
 function showResult(item){
  const node=document.createElement("article");node.className="result";const title=document.createElement("h3");title.textContent=item.key;node.append(title);
  const quality=item.complete===null?"события: "+item.rows.length+" · невалидных: "+item.invalid+" · дубли: "+item.duplicates+" · вне диапазона: "+item.out_of_range:"строк: "+item.rows.length+" · ожидалось: "+item.expected+" · пропусков: "+item.missing+" · дублей: "+item.duplicates+" · невалидных: "+item.invalid+" · вне диапазона: "+item.out_of_range;
