@@ -12,6 +12,7 @@ test("decimal primitives preserve exact arithmetic beyond IEEE-754 precision", (
   assert.equal(isDecimalString("-0.0001"), true);
   assert.equal(isDecimalString("1e-8"), false);
   assert.throws(() => decimalSum(["1", "NaN"]));
+  assert.throws(() => decimalCompare(0.1, "0.1"), /Number may already be imprecise/);
 });
 
 test("Bybit candle normalization preserves decimal strings and Last volume", () => {
