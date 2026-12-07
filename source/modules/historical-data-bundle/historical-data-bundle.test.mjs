@@ -365,3 +365,15 @@ test("funding rejects malformed rate values in its quality counters", async () =
   assert.equal(result.rows[0].rate_valid, "false");
   assert.equal(result.rows[1].rate_valid, "true");
 });
+
+
+test("legacy Bundle delegates decimal, candle quality and manifest contracts to the shared domain", () => {
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/decimal\.mjs/);
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/quality\.mjs/);
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/manifest\.mjs/);
+  assert.match(source, /function parseDecimal\(value\)\{return parseDecimalExact\(value\);\}/);
+  assert.match(source, /normalizeBybitCandle\(raw/);
+  assert.match(source, /auditTimestampGrid\(rows\.map/);
+  assert.match(source, /applyManifestContract\(manifest/);
+  assert.match(source, /buildBundleManifest\(/);
+});
