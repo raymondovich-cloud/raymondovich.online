@@ -493,3 +493,11 @@ Funding — event stream без фиксированной candle grid. Отсу
 - `isValidFundingRate` — синтаксическая проверка Funding Rate, допускающая положительные, нулевые и отрицательные значения.
 
 Проверки используются в соответствующих Bybit auxiliary/Funding paths. Для Funding валидность значения не трактуется как доказательство полноты исторических событий. Добавлены unit и regression assertions. Эти изменения не расширяют наборы данных или UI.
+
+
+### Дополнительные граничные проверки доменного слоя
+
+- Нормализатор Bybit отклоняет timestamp, выходящий за диапазон дат JavaScript ISO-8601, до вызова `toISOString()`.
+- Regression fixtures для Open Interest и Long/Short Ratio используют общие точные Decimal validators, а не тестовые сравнения через `Number`.
+- Добавлены отрицательные fixtures для Open Interest и ratio за пределами [0, 1], а также проверки невалидной календарной даты, timezone offset вместо UTC и отрицательного row count в Manifest.
+- Эти проверки не доказывают работу браузерного сетевого пути и не заменяют запуск CI на актуальном commit.
