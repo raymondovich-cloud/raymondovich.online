@@ -253,8 +253,15 @@ try {
   console.log("Browser smoke passed: 13 datasets, 2 complete candle panels, Funding explicitly unverified, ZIP entries and SHA-256 verified.");
 } finally {
   try { socket?.close(); } catch {}
-  chrome.kill("SIGTERM");
-  server.close();
-  await rm(profile, { recursive: true, force: true });
-  await rm(downloads, { recursive: true, force: true });
+  if (chrome.exitCode === null) {
+    chrome.kill("SIGTERM");
+    await Promise.race([
+      new Promise(resolve => chrome.once("exit", resolve)),
+      new Promise(resolve => setTimeout(resolve, 3000))
+    ]);
+    if (chrome.exitCode === null) chrome.kill("SIGKILL");
+  }
+  await new Promise(resolve => server.close(resolve));
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await rm(downloads, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
