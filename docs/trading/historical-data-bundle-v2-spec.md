@@ -635,3 +635,96 @@ millisecond instant. Both canonical ISO forms `YYYY-MM-DDTHH:mm:ssZ` and
 `YYYY-MM-DDTHH:mm:ss.000Z` are accepted as the same instant; timezone-offset
 representations are rejected. This avoids false incomplete-panel results when
 the legacy loader serializes whole-second UTC timestamps without `.000`.
+
+
+## 21. Multi-symbol orchestration contract — подготовка до реализации
+
+**Статус:** контракт проектирования; planner и orchestrator ещё не реализованы. Этот раздел не расширяет текущий legacy Bundle и не означает подтверждённую доступность API.
+
+### 21.1 Единица задания и идентичность
+
+Одна задача загрузки соответствует ровно одной комбинации:
+
+`exchange / market_type / symbol / data_type / interval / requested_start / requested_end`
+
+Для свечных и регулярных series `interval` обязателен. Для Funding и других event streams он равен `null`. Snapshot jobs имеют отдельную временную семантику и не включаются в историческую candle panel.
+
+Ключ задачи детерминирован и не содержит фактического URL, cursor или времени повторной попытки. Venue и symbol обязательны в ключе: одинаковые BTCUSDT от Bybit и Binance — разные датасеты, никогда не взаимозаменяемые.
+
+### 21.2 Вход planner
+
+Planner получает уже валидированные выборы:
+
+- список бирж из `MARKET_DATA_CATALOG.exchanges`;
+- список символов из пользовательского выбора;
+- типы данных и интервалы по каждому типу;
+- UTC диапазон `[startMs, endMs)`;
+- актуальный снимок доступности инструментов по каждой бирже;
+- время построения плана для применения ограничений retention.
+
+Локальный watchlist из пяти символов задаёт допустимый пользовательский scope, но не доказывает, что символ сейчас существует, торгуется или доступен на конкретном endpoint. Для каждой биржи planner обязан получить подтверждённую metadata availability до постановки исторических задач.
+
+### 21.3 Правила построения задач
+
+1. Проверить непустой полуоткрытый UTC диапазон. Для свечного интервала диапазон должен делиться на duration точно; planner не округляет границы автоматически.
+2. Для каждой пары `exchange × symbol × data_type × interval` вызвать `getDatasetCapability()`.
+3. Unsupported exchange/type/interval не превращать в запрос: вернуть отдельную запись `rejections[]` с кодом и причиной.
+4. Event family создаёт одну задачу на символ и биржу без candle interval. Funding timestamps сохраняются как события.
+5. Snapshot families создают отдельные snapshot jobs без искусственного исторического диапазона.
+6. Учитывать `retentionDays` capability. Если полный requested range недоступен по документированной глубине, planner явно отмечает ограничение и допустимое покрытие; он не меняет requested range молча. В manifest должны остаться исходный диапазон, фактически полученный диапазон и `complete=false`/partial status.
+7. Выходной порядок стабилен: exchange → symbol → data type → interval. Повторный запуск с теми же входами даёт те же task keys.
+8. Planner не выполняет сеть, не делает retries, не создаёт DOM и не вычисляет финансовые значения.
+
+### 21.4 Результат planner
+
+Логический контракт результата:
+
+- `plan_id` — hash нормализованных входных параметров и версии planner;
+- `requested_range` — исходный `[startMs, endMs)`;
+- `jobs[]` — стабильные task keys, capability mode, endpoint identifier, native interval и ограничения retention;
+- `rejections[]` — неподдерживаемые комбинации и отсутствующие символы;
+- `snapshots[]` — отдельные текущие metadata/risk jobs на каждый символ и биржу.
+
+Planner не объявляет датасет complete. Это может сделать только quality audit по фактическим ответам адаптера.
+
+### 21.5 Orchestrator и адаптеры
+
+- `download-planner.mjs`: чистая функция выбора и построения jobs; только catalog и проверенные metadata availability.
+- `infrastructure/exchanges/bybit-v5-public.mjs`: Bybit-specific transport, endpoint codec, pagination, bounded retries и cancellation.
+- `infrastructure/exchanges/binance-usdm-public.mjs`: отдельный Binance-specific adapter; собственные endpoint params, pagination, rate limits и retention.
+- `download-orchestrator.mjs`: очередь jobs, прогресс, состояния `queued/downloading/validating/ready/partial/failed/cancelled`, AbortController и изоляция ошибок.
+- `bundle-artifact.mjs`: уже выделенная сборка manifest/ZIP после нормализации; её контракт сохраняется, но вход будет расширен до нескольких symbols/venues после отдельных тестов.
+- UI только отображает plan и job results. Клиент не подменяет capability/quality проверки.
+
+До эмпирической сверки лимитов адаптеры выполняют по одному активному запросу на venue. Параллелизм нельзя увеличивать по предположению; он должен опираться на официальные лимиты, retry telemetry и bounded probes. HTTP 403/451, CORS и geo restrictions — постоянные ограничения среды для текущего запуска, не повод менять источник или обходить географию.
+
+### 21.6 Equal-coverage panel
+
+Панели формируются независимо для каждой пары `exchange × market_type × interval`. Для каждой выбранной группы символов:
+
+- обязательные семейства одинаковы для всех символов;
+- requested `[start,end)` идентичен;
+- каждый required candle dataset проходит собственную сетку без gap/duplicate/invalid/out-of-range;
+- timestamp grids всех symbols и required families совпадают;
+- вычисляется точное пересечение timestamps и contiguous segments;
+- пропуски не заполняются, источники не смешиваются.
+
+Funding/event coverage проверяется отдельным механизмом и не сравнивается с candle grid. Current metadata/risk snapshots не считаются историческими значениями. Optional families могут иметь собственный partial/failure статус, но не меняют статус обязательной Last/Mark панели.
+
+### 21.7 Обязательные planner/orchestrator tests до интеграции с UI
+
+- deterministic task keys and order;
+- all five symbols × one/two venues;
+- unknown/unsupported symbol and unavailable instrument metadata;
+- unsupported Bybit OI/Long-Short 2h;
+- Binance 30-day retention boundary and requested-range preservation;
+- event family has `interval=null`;
+- snapshot jobs remain separate from historical datasets;
+- duplicate input selections do not duplicate jobs;
+- malformed/unaligned UTC ranges rejected without rounding;
+- cancellation stops queued jobs and aborts in-flight fetches;
+- one job failure does not erase ready results for other symbols/venues;
+- per-venue pacing and bounded retry policy;
+- equal-range panel is computed independently per venue and interval.
+
+**Порядок реализации:** сначала Bybit adapter contract tests и bounded short samples по пяти symbols; затем pure planner; затем queue/orchestrator; только после этого Binance adapter и динамический UI. Не запускать многолетнюю массовую выгрузку до проверки коротких реальных выборок и полного quality audit.
