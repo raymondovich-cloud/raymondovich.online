@@ -143,7 +143,7 @@ try {
           });
           list.reverse();
         } else if (endpoint === "history") {
-          list = [0,1,2].map(index => ({ fundingRateTimestamp: String(start + (index + 1) * 8 * 3600000), fundingRate: index === 1 ? "-0.0001" : "0.0001" })).reverse();
+          list = [0,1,2].map(index => ({ fundingRateTimestamp: String(start + (index * 8 + 4) * 3600000), fundingRate: index === 1 ? "-0.0001" : "0.0001" })).reverse();
         } else if (endpoint === "open-interest" || endpoint === "account-ratio") {
           const step = (url.searchParams.get("intervalTime") || url.searchParams.get("period")) === "15min" ? 900000 : 3600000;
           list = Array.from({ length: day / step }, (_, index) => endpoint === "open-interest"
@@ -165,14 +165,19 @@ try {
     if (ready) break;
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-  await evaluate(`(() => {
-    const start = document.getElementById("startDate");
-    const end = document.getElementById("endDate");
-    start.value = "2026-01-01";
-    end.value = "2026-01-01";
-    document.getElementById("start").click();
-    return true;
+  const clickResult = await evaluate(`(() => {
+    try {
+      const start = document.getElementById("startDate");
+      const end = document.getElementById("endDate");
+      start.value = "2026-01-01";
+      end.value = "2026-01-01";
+      document.getElementById("start").click();
+      return { clicked: true };
+    } catch (error) {
+      return { clicked: false, error: String(error), stack: error.stack };
+    }
   })()`);
+  assert.equal(clickResult.clicked, true, JSON.stringify(clickResult));
 
   const runDeadline = Date.now() + 45000;
   let status = "";
