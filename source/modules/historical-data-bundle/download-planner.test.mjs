@@ -214,3 +214,23 @@ test("multi-venue plans share one as-of timestamp when caller omits it", () => {
   });
   assert.equal(result.plans[0].as_of_ms, result.plans[1].as_of_ms);
 });
+
+
+test("optional candle families remain optional when required panel families are explicit", () => {
+  const plan = buildDownloadPlan({
+    exchange: "BYBIT",
+    symbols: ["BTCUSDT"],
+    dataTypes: ["LAST_PRICE", "MARK_PRICE", "INDEX_PRICE"],
+    intervalsByDataType: {
+      LAST_PRICE: ["15m"],
+      MARK_PRICE: ["15m"],
+      INDEX_PRICE: ["15m"]
+    },
+    requiredDataTypes: ["LAST_PRICE", "MARK_PRICE"],
+    startMs,
+    endMs,
+    asOfMs: Date.UTC(2026, 1, 1)
+  });
+  assert.equal(plan.jobs.filter(job => job.required).length, 2);
+  assert.equal(plan.jobs.find(job => job.data_type === "INDEX_PRICE").required, false);
+});
