@@ -20,7 +20,7 @@ import { serializeCsv, createZip32, buildLegacyBundleFiles } from "../../domain/
 import { aggregate15mTo1h } from "../../domain/trading/market-data/aggregation.mjs?v=1.0.0";
 import { sha256Hex } from "../../domain/trading/market-data/sha256.mjs?v=1.0.0";
 import { compareTimestampGrids } from "../../domain/trading/market-data/consistency.mjs?v=1.0.0";
-import { auditDatasetPanel } from "../../domain/trading/market-data/panel.mjs?v=1.0.0";
+import { auditLegacyBundlePanels } from "./panel-adapter.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
@@ -181,14 +181,10 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   showResult(item);n++;$("progress").value=n/13*100;
  }catch(error){optionalFailures.push({source:cfg.type,interval:frame.name,error:error.message});n++;$("progress").value=n/13*100;}}}
 
- const panelAudits=FRAMES.map(frame=>auditDatasetPanel({
-  datasets:items.filter(item=>item.interval===frame.name||item.interval==="funding")
-   .map(item=>({manifest:item.manifest,rows:item.rows})),
-  exchange:"Bybit",marketType:"linear",symbols:[SYMBOL],startMs:start,endMs:end,
-  interval:frame.name,stepMs:frame.ms,
-  requiredDataTypes:["LAST_PRICE","MARK_PRICE"],
-  eventDataTypes:["FUNDING_RATE"]
- }));
+ const panelAudits=auditLegacyBundlePanels({
+  items,frames:FRAMES,exchange:"Bybit",marketType:"linear",symbol:SYMBOL,
+  startMs:start,endMs:end,requiredDataTypes:["LAST_PRICE","MARK_PRICE"]
+ });
  const panelOptionalFailures=panelAudits.flatMap(panel=>panel.optional_failures.map(failure=>({source:"panel:"+panel.interval,...failure})));
  const panelRequiredFailures=panelAudits.flatMap(panel=>panel.failures.map(failure=>({source:"panel:"+panel.interval,...failure})));
  const last=items.find(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m"),mark=items.find(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m");
