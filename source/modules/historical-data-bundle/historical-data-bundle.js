@@ -35,9 +35,10 @@ function parseDateRange(startValue,endValue,now=Date.now()){
 }
 const utc=ms=>new Date(ms).toISOString().replace(".000Z","Z");
 function applyManifestContract(manifest,dataType,interval){
+ // Event streams have no fixed candle grid; integrity does not prove complete historical coverage.
  const qualityComplete=typeof manifest.quality.complete==="boolean"
   ?manifest.quality.complete
-  :manifest.quality.integrity_valid===true;
+  :false;
  const validated=buildDatasetManifest({
   exchange:"Bybit",marketType:"linear",symbol:SYMBOL,dataType,interval,
   endpoint:manifest.endpoint,start:manifest.requested_start,end:manifest.requested_end,
