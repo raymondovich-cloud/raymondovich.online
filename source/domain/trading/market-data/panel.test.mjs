@@ -274,3 +274,19 @@ test("panel rejects UTC range strings with timezone offsets", () => {
   assert.equal(result.complete, false);
   assert.ok(result.failures.some(item => item.reasons?.includes("requested_range_mismatch")));
 });
+
+test("panel treats UTC ISO timestamps with omitted zero milliseconds as the same range", () => {
+  const datasets = [
+    dataset({ dataType: "LAST_PRICE" }),
+    dataset({ dataType: "MARK_PRICE" }),
+    dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }),
+    dataset({ symbol: "ETHUSDT", dataType: "MARK_PRICE" })
+  ];
+  for (const item of datasets) {
+    item.manifest.requested_start = new Date(startMs).toISOString().replace(".000Z", "Z");
+    item.manifest.requested_end = new Date(endMs).toISOString().replace(".000Z", "Z");
+  }
+  const result = auditDatasetPanel({ ...baseOptions, datasets });
+  assert.equal(result.complete, true);
+  assert.equal(result.failures.length, 0);
+});
