@@ -10,7 +10,7 @@ export function parseDecimal(value) {
     throw new TypeError("Decimal value must be a string, number, or bigint");
   }
   const text = String(value);
-  const match = /^([+-]?)(\d+)(?:\\.(\d+))?$/.exec(text);
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(text);
   if (!match) throw new TypeError("Invalid decimal value: " + text);
   const fraction = match[3] || "";
   const digits = match[2] + fraction;
