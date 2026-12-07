@@ -362,7 +362,7 @@ test("legacy Bundle delegates candle panel audits and artifact creation to teste
   assert.match(artifactSource, /dataset_panel_audits:\s*panelAudits/);
   assert.match(artifactSource, /funding_coverage:\s*fundingCoverage/);
   assert.match(artifactSource, /quality_warnings:\s*qualityWarnings/);
-  assert.match(artifactSource, /buildLegacyBundleFiles\(items,snapshots/);
+  assert.match(artifactSource, /buildLegacyBundleFiles\(items,\s*snapshots/);
   assert.match(artifactSource, /createZip32\(bundleFiles/);
   assert.doesNotMatch(source, /eventDataTypes:\["FUNDING_RATE"\]/);
 });
