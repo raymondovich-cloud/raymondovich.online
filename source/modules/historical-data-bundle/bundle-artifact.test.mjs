@@ -8,7 +8,7 @@ const endMs = startMs + 3600000;
 const retrievedAt = "2026-01-02T00:00:00.000Z";
 const iso = value => new Date(value).toISOString();
 
-function dataset(dataType, interval, index = 0) {
+function dataset(dataType, interval) {
   const step = interval === "15m" ? 900000 : interval === "1h" ? 3600000 : null;
   const rows = interval === "funding"
     ? [{ timestamp_ms: startMs + 1000, timestamp: iso(startMs + 1000), symbol: "BTCUSDT", funding_rate: "0.0001" }]
@@ -21,7 +21,6 @@ function dataset(dataType, interval, index = 0) {
       open: "100", high: "102", low: "99", close: "101"
     }));
   const csv = "timestamp_ms\r\n" + rows.map(row => row.timestamp_ms).join("\r\n");
-  const awaitHashPlaceholder = null;
   const manifest = {
     schema_version: 1,
     exchange: "Bybit",
