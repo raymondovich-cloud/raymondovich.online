@@ -122,7 +122,7 @@ test("progress snapshots report monotonic completion counts", async () => {
 });
 
 test("orchestrator rejects mixed exchange plans, duplicate IDs and invalid concurrency", async () => {
-  assert.throws(() => executeDownloadPlan(plan([
+  await assert.rejects(() => executeDownloadPlan(plan([
     { job_id: "same" }, { job_id: "same" }
   ]), { executeJob: async () => null }), /Duplicate job ID/);
   const mixed = plan([{ job_id: "mixed", exchange: "BINANCE" }]);
