@@ -142,9 +142,9 @@ test("Bundle artifact assembles auditable manifest, file hashes and ZIP payload"
 });
 
 test("Bundle artifact preserves panel failures and does not claim missing Last/Mark alignment", async () => {
-  const items = (await buildFixtureItems()).filter(item =>
-    !(item.price_type === "MARK_PRICE" && item.interval === "15m")
-  );
+  const items = await buildFixtureItems();
+  const mark15 = items.find(item => item.price_type === "MARK_PRICE" && item.interval === "15m");
+  mark15.rows.pop();
   const result = await buildLegacyBundleArtifact({
     items, snapshots, startMs, endMs, symbol: "BTCUSDT", frames,
     retrievedAt, zipTimestamp: new Date(retrievedAt)
