@@ -270,8 +270,10 @@ test("Open Interest and Long/Short Ratio paginate independently and audit the ex
     requestPayload: async (endpoint, params) => { calls.push({ endpoint, params }); return pages.shift(); },
     sleep: async () => {},
     utc: value => new Date(value).toISOString(),
-    isDecimalString: value => /^\d+(?:\.\d+)?$/.test(String(value)),
-    decimalCompare: (a, b) => Number(a) < Number(b) ? -1 : Number(a) > Number(b) ? 1 : 0
+    isDecimalString: isDecimalStringExact,
+    decimalCompare: decimalCompareExact,
+    areNonNegativeDecimals,
+    isDecimalInRange
   };
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testAuxiliarySeries = auxiliarySeries;", context);
   const result = await context.testAuxiliarySeries("OPEN_INTEREST", { name: "15m", ms: 900000 }, 900000, 4500000, () => {});
