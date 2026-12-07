@@ -16,6 +16,7 @@ import {
  isValidFundingRate
 } from "../../domain/trading/market-data/quality.mjs?v=1.0.0";
 import { buildDatasetManifest, buildBundleManifest } from "../../domain/trading/market-data/manifest.mjs?v=1.0.0";
+import { serializeCsv, createZip32, buildLegacyBundleFiles } from "../../domain/trading/market-data/export.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
@@ -51,46 +52,10 @@ function applyManifestContract(manifest,dataType,interval){
  Object.assign(manifest,validated);
 }
 
-const esc=v=>{const s=String(v??"");return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-const csv=(cols,rows)=>[cols.join(","),...rows.map(r=>cols.map(c=>esc(r[c])).join(","))].join("\r\n");
+const csv=serializeCsv;
 async function hash(value){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 function save(name,value,type="text/csv;charset=utf-8"){const u=URL.createObjectURL(new Blob(["\uFEFF",value],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 function saveBinary(name,value,type="application/zip"){const u=URL.createObjectURL(new Blob([value],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
-function zipBundle(files){
- const encoder=new TextEncoder(),local=[],central=[];let offset=0;
- const crc32=bytes=>{let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
- const stamp=new Date(),time=(stamp.getHours()<<11)|(stamp.getMinutes()<<5)|(stamp.getSeconds()>>1),date=((stamp.getFullYear()-1980)<<9)|((stamp.getMonth()+1)<<5)|stamp.getDate();
- const put16=(view,pos,value)=>view.setUint16(pos,value,true),put32=(view,pos,value)=>view.setUint32(pos,value,true);
- for(const file of files){
-  const name=encoder.encode(file.name),data=typeof file.content==="string"?encoder.encode(file.content):file.content,crc=crc32(data);
-  const localHeader=new Uint8Array(30+name.length),lv=new DataView(localHeader.buffer);
-  put32(lv,0,0x04034b50);put16(lv,4,20);put16(lv,6,0x0800);put16(lv,8,0);put16(lv,10,time);put16(lv,12,date);put32(lv,14,crc);put32(lv,18,data.length);put32(lv,22,data.length);put16(lv,26,name.length);put16(lv,28,0);localHeader.set(name,30);
-  local.push(localHeader,data);
-  const directory=new Uint8Array(46+name.length),dv=new DataView(directory.buffer);
-  put32(dv,0,0x02014b50);put16(dv,4,20);put16(dv,6,20);put16(dv,8,0x0800);put16(dv,10,0);put16(dv,12,time);put16(dv,14,date);put32(dv,16,crc);put32(dv,20,data.length);put32(dv,24,data.length);put16(dv,28,name.length);put16(dv,30,0);put16(dv,32,0);put16(dv,34,0);put16(dv,36,0);put32(dv,38,0);put32(dv,42,offset);directory.set(name,46);central.push(directory);
-  offset+=localHeader.length+data.length;
- }
- const centralSize=central.reduce((sum,item)=>sum+item.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);
- put32(ev,0,0x06054b50);put16(ev,4,0);put16(ev,6,0);put16(ev,8,files.length);put16(ev,10,files.length);put32(ev,12,centralSize);put32(ev,16,offset);put16(ev,20,0);
- const parts=[...local,...central,end],total=parts.reduce((sum,item)=>sum+item.length,0),archive=new Uint8Array(total);let cursor=0;for(const part of parts){archive.set(part,cursor);cursor+=part.length;}return archive;
-}
-
-function buildBundleFiles(items,snapshots,bundleManifestText){
- const files=[];
- for(const item of items){
-  if(!item||typeof item.filename!=="string"||!item.filename.endsWith(".csv"))throw Error("У датасета отсутствует корректное имя CSV-файла");
-  if(typeof item.csv!=="string"||!item.manifest)throw Error("Датасет не содержит CSV или Manifest: "+item.filename);
-  files.push({name:item.filename,content:item.csv},{name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)});
- }
- if(items.length<5||items.length>13)throw Error("Bundle должен содержать от пяти обязательных до 13 доступных датасетов");
- const required=new Set(["LAST_PRICE:15m","LAST_PRICE:1h","MARK_PRICE:15m","MARK_PRICE:1h","FUNDING_RATE:funding"]);
- const available=new Set(items.map(item=>item.price_type+":"+item.interval));
- for(const key of required)if(!available.has(key))throw Error("В Bundle отсутствует обязательный набор "+key);
- if(!snapshots?.instrumentMetadata||!snapshots?.riskLimit)throw Error("Для Bundle обязательны оба текущих снимка: Instrument Metadata и Risk Limit");
- files.push({name:"instrument-metadata.json",content:snapshots.instrumentMetadata.content},{name:"risk-limit.json",content:snapshots.riskLimit.content},{name:"BTCUSDT_historical_bundle_manifest.json",content:bundleManifestText});
- return files;
-}
-
 async function requestPayload(endpoint,params){
  const url=BASE+endpoint+"?"+new URLSearchParams(params);
  for(let n=0;n<4;n++){let res;try{res=await fetch(url,{cache:"no-store"});}catch(e){throw Error("Сетевая/CORS ошибка при запросе "+endpoint+": "+e.message);}
