@@ -1,0 +1,387 @@
+# Historical Data Bundle v2 — техническая спецификация
+
+**Статус:** проектирование, не реализовано  
+**Версия спецификации:** 0.1.0  
+**Дата сверки API-контрактов:** 2026-12-07  
+**Целевой экран:** `/#historical-data-bundle`  
+**Область:** публичные исторические и текущие рыночные данные Bybit V5 Linear и Binance USDⓈ-M Futures.
+
+## 1. Цель и продуктовая граница
+
+Свести сбор рыночных данных в один инструмент **Bundle** внутри AI System Trader. Bundle должен уметь:
+
+1. выбрать одну или несколько торговых пар;
+2. выбрать одну или обе биржи;
+3. выбрать отдельные категории данных и доступные для них интервалы;
+4. задать единый UTC-период;
+5. скачать отдельный набор (CSV + manifest) либо сформировать общий ZIP;
+6. показать прогресс и отдельный результат контроля качества для каждого набора.
+
+Bundle — инструмент получения и проверки данных, не торговый интерфейс. Он не размещает ордера, не использует приватные торговые API и не хранит ключи бирж.
+
+GitHub Actions остаётся средством CI/автоматизированных проверок, но не основным каналом доставки исторических данных на устройство пользователя. Получение публичных данных в пользовательском сценарии выполняется браузером напрямую с официального API биржи. Ошибки CORS, HTTP 403/451, rate limit и сетевые ограничения отображаются как ограничения источника/среды. Прокси, VPN-маршрутизация и обход географических ограничений не добавляются.
+
+## 2. Зафиксированный scope
+
+### 2.1 Биржи
+
+- **Bybit V5, category=linear** — основной источник.
+- **Binance USDⓈ-M Futures** — независимый дополнительный источник.
+
+У каждой записи данных обязательны `exchange`, `market_type`, `symbol`, `data_type`, `interval` (если применимо) и исходный endpoint. Данные разных бирж никогда не сливаются, не заменяют друг друга и не используются для заполнения пропусков.
+
+### 2.2 Торговые пары
+
+Первоначальный watchlist:
+
+- BTCUSDT
+- ETHUSDT
+- SOLUSDT
+- XRPUSDT
+- DOGEUSDT
+
+Наличие инструмента подтверждается через актуальные публичные instrument/exchange-info endpoints при построении списка доступности. Нельзя считать пару доступной только потому, что она записана в локальном списке. Статус контракта, дата запуска и доступность каждого endpoint фиксируются отдельно.
+
+### 2.3 Интервалы свечей
+
+Фиксированный пользовательский список:
+
+- 5m
+- 15m
+- 30m
+- 1h
+- 2h
+
+Для Last, Mark, Index и Premium Index эти интервалы документированы у обеих бирж. API-кодеки преобразуют их в формат конкретного провайдера; доменная модель хранит только нормализованное имя интервала.
+
+### 2.4 Каталог данных
+
+| Тип | Содержимое | Интервалы / временная модель | Статус в Bundle |
+|---|---|---|---|
+| Last Price | OHLCV, base и quote volume | 5m, 15m, 30m, 1h, 2h | Основной исторический набор |
+| Mark Price | OHLC без объёма | 5m, 15m, 30m, 1h, 2h | Основной исторический набор |
+| Index Price | OHLC без объёма | 5m, 15m, 30m, 1h, 2h | Основной исторический набор |
+| Premium Index | OHLC без объёма; значение может быть отрицательным | 5m, 15m, 30m, 1h, 2h | Основной исторический набор |
+| Funding Rate | Реальные события ставки и времени начисления | Event stream, без искусственного интервала | Основной исторический набор |
+| Open Interest | Значения OI и единицы измерения провайдера | Нативные интервалы API | Дополнительный исторический набор |
+| Long/Short Account Ratio | Доли long/short аккаунтов и исходный ratio | Нативные интервалы API | Дополнительный исторический набор |
+| Basis | Базис/ставка базиса, если исторический endpoint доступен | Нативный интервал API | Кандидат следующего расширения |
+| Taker Buy/Sell Volume | Агрегированная статистика taker-покупок/продаж | Нативный интервал API | Кандидат следующего расширения |
+| Trades / AggTrades | Отдельные публичные сделки или агрегированные сделки | Event stream | Не включать в первый релиз без отдельного аудита глубины и объёма |
+| Order Book | Снимки стакана | Snapshot, не свечной ряд | Только текущий снимок; историческая глубина требует отдельного непрерывного сборщика |
+| Liquidations | События ликвидаций | Историческая глубина зависит от доступного API/архива | Не обещать полную историю; сначала проверить официальные источники |
+| Ticker | Текущие цены, 24h статистика и доступные поля | Snapshot | Диагностический снимок, не исторический ряд |
+| Instrument Metadata | Статус, launch time, tickSize, qtyStep, фильтры | Snapshot на время получения | Обязательный снимок по каждому выбранному символу |
+| Risk / Leverage Limits | Доступные публичные risk tiers / leverage brackets | Snapshot, если endpoint публичный | Только при подтверждённом публичном доступе; иначе явно unavailable |
+
+Последние категории не должны автоматически попадать в обязательную историческую матрицу. Сначала подтверждаются endpoint, глубина истории, семантика и возможность воспроизводимого аудита. Наличие текущего snapshot не доказывает историческое состояние.
+
+## 3. Матрица фактической поддержки интервалов
+
+Интервалы в таблице отражают документированные контракты API, а не уже проведённый эмпирический аудит каждого символа. Перед загрузкой интерфейс всё равно должен получить и проверить фактическую доступность.
+
+| Тип данных | Bybit V5 Linear | Binance USDⓈ-M | Ограничение |
+|---|---|---|---|
+| Last / Mark / Index / Premium OHLC | 5m, 15m, 30m, 1h, 2h | 5m, 15m, 30m, 1h, 2h | Запрашиваются напрямую у соответствующих endpoints |
+| Funding Rate | События | События | Сохранять реальные timestamps; интервал может меняться по символу и во времени |
+| Open Interest | 5m, 15m, 30m, 1h, 4h, 1d | 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d | Binance REST history доступна только за последний месяц |
+| Long/Short Account Ratio | 5m, 15m, 30m, 1h, 4h, 1d | 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d | Binance history доступна только за последние 30 дней |
+
+Важные следствия:
+
+- Bybit Open Interest и Account Ratio не имеют нативного интервала 2h. Bundle не должен показывать для них 2h как прямой API-набор и не должен синтезировать 2h из соседних значений.
+- Binance Open Interest Statistics и Global Long/Short Account Ratio ограничены последним месяцем/30 днями. Они не могут считаться 12- или 24-месячной историей.
+- Bybit Long/Short Account Ratio описывает доли держателей позиций. Binance Global Long/Short Account Ratio имеет собственное определение провайдера. Сохранять исходные поля и семантику раздельно; не выдавать показатели за идентичные.
+- Funding — последовательность реальных событий, а не равномерная временная сетка. Не интерполировать ставки и не выводить исторический funding interval из текущего snapshot.
+
+## 4. Правила выбора и пользовательский сценарий
+
+### 4.1 Форма выбора
+
+Единая страница Bundle содержит следующие независимые блоки:
+
+1. **Биржа:** Bybit, Binance, обе.
+2. **Пары:** пять независимых переключателей и действия «Выбрать все» / «Снять выбор».
+3. **Категории данных:** независимые переключатели типов данных.
+4. **Интервалы:** для каждой категории отображать только интервалы, которые поддерживает выбранная биржа. Для выбора обеих бирж показывать разницу доступности, а не скрывать её.
+5. **Период:** начало и конец в UTC; диапазон передаётся как полуоткрытый `[start, end)`. Для свечей выбираются только полностью закрытые интервалы.
+6. **Оценка задания:** число наборов, ожидаемое количество точек/строк, число страниц API и ориентировочный размер архива, если его можно рассчитать без ложной точности.
+7. **Действия:** «Скачать выбранный набор» для единичного задания и «Собрать Bundle» для пакетного задания.
+
+Выбор всех пяти пар не должен принудительно выбирать все типы данных. Выбор всех типов данных не должен заставлять пользователя загружать обе биржи.
+
+### 4.2 Единица задания
+
+Каждый набор — независимая задача с ключом:
+
+`exchange / market_type / symbol / data_type / interval / start / end`
+
+Состояния задачи:
+
+- `queued`
+- `downloading`
+- `validating`
+- `ready`
+- `partial`
+- `failed`
+- `cancelled`
+
+Ошибка одного optional набора не должна стирать уже успешно загруженные наборы. Пакетный manifest обязан перечислить успехи, неполные наборы и ошибки отдельно.
+
+### 4.3 Экспорт
+
+**Отдельный набор:** CSV и индивидуальный JSON manifest.
+
+**Общий Bundle:** ZIP с отдельными CSV и manifest для каждого набора, snapshots и общим manifest.
+
+Рекомендуемая структура архива:
+
+```
+<EXCHANGE>/
+  <SYMBOL>/
+    <DATA_TYPE>/
+      <INTERVAL>/
+        data.csv
+        manifest.json
+    snapshots/
+      instrument-metadata.json
+      risk-limit.json
+bundle-manifest.json
+```
+
+Имя архива должно включать выбранные биржи и диапазон. Не включать пользовательские секреты, токены или персональные данные.
+
+## 5. Нормализованный контракт данных
+
+Общие поля каждой строки:
+
+- `timestamp` — ISO-8601 UTC;
+- `timestamp_ms` — исходная временная метка в миллисекундах;
+- `exchange`;
+- `market_type` (например, `linear` / `usdm`);
+- `symbol`;
+- `data_type`;
+- `interval` — null для event streams;
+- исходные значения в десятичной строковой форме.
+
+Специфические поля не теряются при нормализации:
+
+- Last OHLCV: `open, high, low, close, base_volume, quote_volume`;
+- Mark/Index/Premium: `open, high, low, close`, без выдуманных объёмов;
+- Funding: `funding_rate`, `funding_time`, исходные дополнительные поля провайдера, если есть;
+- Open Interest: `open_interest`, `open_interest_value` и единица измерения, если источник предоставляет;
+- Long/Short: исходные `long/buy`, `short/sell`, `ratio` и семантическая подпись источника.
+
+Числа цены, объёма, funding и ratio сохраняются строками и проверяются точной десятичной арифметикой. JavaScript `Number` не применяется для финансовых сравнений и суммирования.
+
+## 6. Получение данных и устойчивость
+
+### 6.1 Прямые адаптеры
+
+Разделить транспорт и нормализацию:
+
+- `BybitV5PublicAdapter` — только публичные GET endpoints Bybit V5;
+- `BinanceUsdmPublicAdapter` — только публичные GET endpoints Binance USDⓈ-M;
+- `DatasetPlanner` — строит список независимых задач по выбору пользователя;
+- `DownloadOrchestrator` — очередь, ограниченная параллельность, прогресс, отмена;
+- `DatasetValidator` — единые проверки качества;
+- `ManifestBuilder` — индивидуальные manifests и общий manifest;
+- `BundleExporter` — CSV и ZIP.
+
+Адаптер отвечает за особенности пагинации, лимитов, endpoint и raw response. Общие правила качества не должны дублироваться в каждом адаптере.
+
+### 6.2 Пагинация и rate limits
+
+- Использовать documented page limits и pagination semantics каждого endpoint.
+- Проверять движение курсора/временной границы; повтор одного cursor или отсутствие продвижения — ошибка.
+- Ограничивать параллелизм; начальная консервативная настройка — максимум два активных запроса на одну биржу, с централизованным pacing.
+- Для timeout, 429 и временных 5xx использовать ограниченные повторы с exponential backoff и учитывать `Retry-After` / заголовки лимитов, если присутствуют.
+- Не повторять бесконечно 4xx. 403/451 показывать как блокировку/ограничение среды.
+- Не запускать одновременно неограниченное число запросов по всем парам и всем категориям.
+- Прогресс рассчитывать по завершённым страницам/задачам и показывать отдельно по каждому набору; не маскировать неизвестный объём как точный процент.
+
+### 6.3 Отмена и восстановление
+
+Отмена прекращает новые запросы и оставляет уже полученные результаты доступными. Неполный набор получает `partial`/ `cancelled` и не помечается как complete. Автоматическое возобновление возможно только при сохранённом cursor/checkpoint с проверкой исходного диапазона и без повторного смешивания результатов.
+
+### 6.4 Ограничение браузерной памяти
+
+Текущий ZIP builder собирает весь архив в памяти в виде единого `Uint8Array`, использует ZIP32 и не сжимает файлы. Это не подходит без измерений для одновременной выгрузки всех пяти пар, нескольких лет 5m и всех типов данных, особенно на iPhone.
+
+Поэтому до реализации полного multi-select ZIP требуется отдельный spike:
+
+1. измерить фактический размер CSV и пиковое потребление памяти на типовых и максимальных диапазонах;
+2. проверить ограничения iOS Safari и desktop browsers;
+3. проверить ZIP32 лимиты на размер файла/архива и число записей;
+4. определить безопасный предел пакетного экспорта.
+
+Не заявлять поддержку неограниченного «всё сразу». До подтверждения потокового экспорта пакет должен либо укладываться в проверенный лимит, либо предлагать экспорт отдельных наборов/небольших пакетов. Не добавлять стороннюю ZIP-библиотеку без обоснования и отдельного решения.
+
+## 7. Проверки качества
+
+### 7.1 Свечные ряды
+
+Для каждого набора:
+
+- timestamps уникальны, строго возрастают и принадлежат `[start, end)`;
+- timestamps выровнены по выбранной временной сетке;
+- подсчитаны ожидаемые точки, полученные строки, пропуски, дубли, invalid и out-of-range;
+- OHLC invariant: `high >= max(open, close)`, `low <= min(open, close)`, `high >= low`;
+- Last volume неотрицателен;
+- Premium Index может быть отрицательным;
+- Mark/Index/Premium не получают полей объёма, которых нет в ответе API.
+
+Для более крупных интервалов, если загружены исходные младшие интервалы, выполняется независимая проверка агрегации. Агрегация служит контрольной проверкой и не заменяет/не дополняет исходный прямой набор. Суммы объёмов Last Price выполняются точно.
+
+### 7.2 Event и sampled series
+
+- Funding проверяется по корректности десятичной ставки, уникальности событий, сортировке и границам диапазона. Пропуски не рассчитываются по свечной сетке.
+- Open Interest проверяется на корректность числовых значений, единиц и уникальность timestamp.
+- Long/Short проверяется по диапазонам и согласованности исходных полей; провайдерские определения остаются раздельными.
+- Нативные интервалы sampled series не интерполируются и не ресемплируются без отдельного протокола.
+
+### 7.3 Сопоставление пяти пар
+
+Для выбранного сравнительного panel внутри каждой биржи:
+
+- все пять символов должны иметь одинаковые выбранные обязательные семейства данных и одинаковый заявленный UTC-диапазон;
+- фактический общий диапазон определяется пересечением подтверждённого покрытия;
+- общий период сокращается для всех символов/серий до общего непрерывного пересечения;
+- внутренние разрывы не заполняются; если непрерывный общий сегмент нельзя доказать, panel помечается непригодным;
+- отдельные календари сегментов для каждого символа не выдаются за общий panel.
+
+Одиночная выгрузка одного символа остаётся самостоятельным артефактом и не обязана притворяться пятисимвольной панелью. Покрытие Bybit и Binance определяется независимо; одна биржа не обрезается по истории другой без отдельной задачи cross-venue comparison.
+
+## 8. Manifest и воспроизводимость
+
+Индивидуальный manifest должен включать:
+
+- schema version;
+- exchange, market type, symbol, data type, interval;
+- endpoint и параметры запроса без секретов;
+- requested `[start, end)` и фактические min/max timestamps;
+- retrieval timestamp;
+- page count, row count, expected count (если определим), missing, duplicate, invalid, out-of-range;
+- completeness/status;
+- CSV SHA-256;
+- ограничения глубины истории и провайдерские особенности.
+
+Bundle manifest должен включать выбранные параметры, версии схемы/адаптеров, все индивидуальные manifests, результаты общей проверки покрытия, optional failures, snapshots и SHA-256 каждого файла. Сам общий manifest не включает собственный хэш; его хэш фиксируется отдельно после сборки архива или в сопровождающем отчёте.
+
+Хэши доказывают неизменность конкретных байтов после получения, но сами по себе не доказывают полноту или безошибочность источника.
+
+## 9. Snapshots и ограничения исторической реконструкции
+
+Для каждого выбранного символа сохранять отдельные текущие снимки Instrument Metadata и доступных публичных Risk/Leverage Limits:
+
+- Bybit: `instruments-info` и публичный `risk-limit` endpoint;
+- Binance: публичный `exchangeInfo` для фильтров инструмента. Приватные USER_DATA endpoints, требующие API key/signature, не вызываются из браузера.
+
+Снимок всегда маркируется `snapshot_type=current_at_retrieval` и содержит `historical_values_for_requested_range=false`. Он не доказывает исторические tickSize, qtyStep, funding interval или risk tiers. Если нужный снимок недоступен, это отдельный статус; нельзя подменять его текущими значениями другого источника.
+
+## 10. Архитектурная карта существующего кода
+
+### Переиспользовать после выделения и тестирования
+
+| Текущий файл | Существующая ответственность | План |
+|---|---|---|
+| `source/modules/historical-data-bundle/historical-data-bundle.js` | Bybit direct requests, пагинация, Decimal helpers, CSV, SHA-256, 1h aggregation, manifests, ZIP и UI orchestration | Источник алгоритмов для рефакторинга. Разделить на domain, adapters, orchestrator и UI; не расширять дальше как один монолит |
+| `source/modules/historical-data-bundle/historical-data-bundle.test.mjs` | Тесты пагинации, ZIP, manifests, Decimal aggregation, Bybit auxiliary endpoints | Сохранить регрессии; расширить матрицами всех symbols/exchanges/intervals |
+| `source/modules/historical-data-bundle/index.js` | SPA/iframe shell Bundle | Оставить как единственную оболочку инструмента |
+| `tools/historical-data-bundle/index.html` | Форма дат, статусы, результаты и экспорт | Перестроить на динамическую матрицу выбора |
+| `source/design-sistem/historical-data-bundle.css` | Стили Bundle | Расширять в рамках существующей дизайн-системы и mobile layout |
+| `source/domain/trading/market-data/README.md` | Доменные правила типов данных и качества | Превратить в краткую ссылку на нормализованные контракты/quality rules |
+
+### Использовать как источник совместимости, не копировать вслепую
+
+| Текущий файл | Ограничение / назначение |
+|---|---|
+| `source/modules/mark-price-downloader/mark-price-downloader.js` | Отдельный Bybit Mark downloader. Нормализует OHLC через JavaScript Number; для финансовых значений его арифметику не переносить. Bundle уже содержит более точные Decimal helpers |
+| `source/modules/market-data-downloader/market-data-downloader.js` | Старый Last Price loader на шесть комбинаций BTC/ETH/SOL × 15m/1h и отдельный share workflow. Использовать для сверки схемы/UX; не создавать параллельный pipeline |
+| `services/trading-engine/src/market_data/models.py` | Python dataclass Candle с Decimal |
+| `services/trading-engine/src/market_data/timeframes.py` | Нормализация интервалов и поиск пропусков |
+| `services/trading-engine/src/market_data/data_quality.py` | OHLC, missing и cross-source quality semantics |
+| `services/trading-engine/src/market_data/history_storage.py` | CSV schema / quality split |
+| `services/trading-engine/src/exchange/bybit_reference_client.py`, `binance_reference_client.py` | Референсные public candle clients для движка; не считать готовыми адаптерами всех типов данных |
+| `services/trading-engine/src/market_data/audit_cli.py` | Политика независимого сравнения бирж, не смешивать ряды |
+
+### Интерфейс и маршрутизация
+
+- `source/modules/bottom-navigation.js`: заменить три пункта на один пункт Bundle.
+- `source/app/router.js`: оставить один canonical route `historical-data-bundle`; старые `market-data-downloader` и `mark-price-downloader` направлять на Bundle как compatibility aliases после миграции.
+- `source/modules/ai-traders/ai-traders.js`: нижняя навигация рабочей области остаётся единой и содержит Bundle.
+- `source/modules/market-data-downloader/`, `source/modules/mark-price-downloader/`, `tools/market-data-downloader/`, `tools/mark-price-downloader/` и их CSS удалять только после проверки всех импортов, маршрутов, ссылок, тестов и cache keys. Не удалять в рамках проектирования.
+- `index.html`: удалить загрузку старых CSS только после удаления старых экранов и подтверждения регрессий.
+
+### Предлагаемое разделение новых модулей
+
+Рекомендуемая граница без фреймворка и сборщика:
+
+- `source/domain/trading/market-data/catalog.js` — типы данных, интервалы и capability metadata;
+- `source/domain/trading/market-data/normalization.js` — общие чистые нормализаторы/валидаторы;
+- `source/domain/trading/market-data/manifest.js` — manifest contract;
+- `source/infrastructure/exchanges/bybit-v5-public.js` — Bybit transport/pagination;
+- `source/infrastructure/exchanges/binance-usdm-public.js` — Binance transport/pagination;
+- `source/modules/historical-data-bundle/download-planner.js` — построение списка задач;
+- `source/modules/historical-data-bundle/download-orchestrator.js` — очередь, прогресс, отмена;
+- `source/modules/historical-data-bundle/bundle-exporter.js` — CSV/ZIP;
+- `source/modules/historical-data-bundle/historical-data-bundle.js` — DOM/UI composition only.
+
+Это целевая карта, не перечень уже существующих файлов. Новые файлы создавать постепенно, при каждом шаге добавляя тесты. Не создавать общий универсальный HTTP-клиент, пока реальные контракты двух адаптеров не показывают повторяемую потребность.
+
+## 11. План реализации после утверждения спецификации
+
+1. **Inventory / contract freeze:** проверить текущие импорты, маршруты, cache keys, CSS, Worker/share contracts и текущие тесты. Зафиксировать API capability matrix по каждому endpoint.
+2. **Pure domain extraction:** вынести catalog, Decimal-safe normalization, quality checks и manifest schema; сохранить существующие тестовые векторы.
+3. **Bybit adapter expansion:** все пять символов, четыре OHLC family, пять интервалов, funding, OI и account ratio с их нативными интервалами; snapshots по каждому символу.
+4. **Binance USDⓈ-M adapter:** те же типы, где есть эквивалентный endpoint; OI/L-S ограничить реальной доступностью последних 30 дней; различия семантики не скрывать.
+5. **Planner / orchestration:** выбор отдельных/множественных пар, категорий и бирж; pacing, retries, cancel, progress и per-dataset result state.
+6. **Export:** отдельные CSV/manifest и проверенный пакетный ZIP с лимитами памяти/размера.
+7. **Single-tool UI:** один пункт Bundle, compatibility redirects для старых маршрутов, удаление дублирующих инструментов только после тестов.
+8. **Empirical validation:** реальные запросы по каждой комбинации на коротком диапазоне; затем глубина истории и полнота; не обозначать исторический набор complete до проверки.
+
+Переход между пунктами — по результатам тестов и аудита. Сначала не выполнять массовую многолетнюю выгрузку всех символов: сначала bounded probe и малый реальный набор.
+
+## 12. Критерии приёмки
+
+- Все пять пар доступны для выбора, но фактический статус подтверждается биржевыми метаданными.
+- Bybit и Binance имеют независимые адаптеры и изолированные результаты.
+- Пользователь может скачать один dataset или пакет выбранных dataset.
+- Интервалы отображаются по capability конкретной биржи/категории.
+- Нативно отсутствующий интервал (например Bybit OI 2h) не подделывается.
+- Funding хранится как event stream.
+- Все данные сохраняются без float-искажений; Decimal-safe проверки имеют эталонные тесты.
+- Пропуски, дубли, invalid rows и ошибки источника видны в UI и manifest; нет synthetic fill.
+- Все CSV и manifests имеют SHA-256; архив проверяется тестом чтения и контрольных сумм.
+- Большие ZIP не запускаются без проверенного ограничения памяти и размера.
+- Старые два инструмента больше не показываются в нижней навигации; их маршруты не дают 404.
+- Supabase Auth, RLS, Edge Functions, Worker contracts и Python trading engine не меняются без отдельного согласования.
+- Ни один пользовательский ключ Bybit/Binance не нужен для публичной выгрузки; приватные endpoints не вызываются.
+- CI, frontend tests и Python regression tests проходят.
+
+## 13. Официальные API-ссылки для контрактов
+
+### Bybit V5
+
+- [Get Kline](https://bybit-exchange.github.io/docs/v5/market/kline)
+- [Get Mark Price Kline](https://bybit-exchange.github.io/docs/v5/market/mark-kline)
+- [Get Index Price Kline](https://bybit-exchange.github.io/docs/v5/market/index-kline)
+- [Get Premium Index Kline](https://bybit-exchange.github.io/docs/v5/market/premium-index-kline)
+- [Get Funding Rate History](https://bybit-exchange.github.io/docs/v5/market/history-fund-rate)
+- [Get Open Interest](https://bybit-exchange.github.io/docs/v5/market/open-interest)
+- [Get Long Short Ratio](https://bybit-exchange.github.io/docs/v5/market/long-short-ratio)
+- [Get Instruments Info](https://bybit-exchange.github.io/docs/v5/market/instrument)
+- [Get Risk Limit](https://bybit-exchange.github.io/docs/v5/market/risk-limit)
+
+### Binance USDⓈ-M Futures
+
+- [Market Data REST API](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api)
+- [Kline/Candlestick Data](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Kline-Candlestick-Data)
+- [Mark Price Kline](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Mark-Price-Kline-Candlestick-Data)
+- [Index Price Kline](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Index-Price-Kline-Candlestick-Data)
+- [Premium Index Kline](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Premium-Index-Kline-Data)
+- [Funding Rate History](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Get-Funding-Rate-History)
+- [Open Interest Statistics](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Open-Interest-Statistics)
+- [Long/Short Ratio](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Long-Short-Ratio)
+
+API contracts and availability must be rechecked before implementation because exchanges can change endpoint limits, data retention and symbol status.
