@@ -55,57 +55,6 @@ function candleForHour(hourIndex, dataType) {
   return [timestamp, open, high, low, close, decimal(baseVolume, 3), decimal(quoteVolume, 3)];
 }
 
-function responseFor(url) {
-  const endpoint = url.pathname.split("/").at(-1);
-  const params = url.searchParams;
-  let list = [];
-  if (["kline", "mark-price-kline", "index-price-kline", "premium-index-price-kline"].includes(endpoint)) {
-    const interval = params.get("interval");
-    const is15m = interval === "15";
-    const count = is15m ? 96 : 24;
-    const type = endpoint === "mark-price-kline" ? "MARK_PRICE"
-      : endpoint === "index-price-kline" ? "INDEX_PRICE"
-      : endpoint === "premium-index-price-kline" ? "PREMIUM_INDEX_PRICE" : "LAST_PRICE";
-    list = Array.from({ length: count }, (_, index) =>
-      is15m ? candle15(index, type) : candleForHour(index, type)
-    ).reverse();
-  } else if (endpoint === "funding/history") {
-    list = [0, 1, 2].map(index => ({
-      fundingRateTimestamp: String(startMs + (index + 1) * 8 * 3600000),
-      fundingRate: index === 1 ? "-0.0001" : "0.0001"
-    })).reverse();
-  } else if (endpoint === "open-interest") {
-    const interval = params.get("intervalTime");
-    const step = interval === "15min" ? 900000 : 3600000;
-    const count = dayMs / step;
-    list = Array.from({ length: count }, (_, index) => ({
-      timestamp: String(startMs + index * step),
-      openInterest: "123.45",
-      singleOpenInterest: "12345.67"
-    })).reverse();
-  } else if (endpoint === "account-ratio") {
-    const interval = params.get("period");
-    const step = interval === "15min" ? 900000 : 3600000;
-    const count = dayMs / step;
-    list = Array.from({ length: count }, (_, index) => ({
-      timestamp: String(startMs + index * step),
-      buyRatio: "0.51",
-      sellRatio: "0.49"
-    })).reverse();
-  } else if (endpoint === "instruments-info") {
-    list = [{ symbol: "BTCUSDT", status: "Trading" }];
-  } else if (endpoint === "risk-limit") {
-    list = [{ symbol: "BTCUSDT", riskLimitId: 1, limit: "2000000" }];
-  } else {
-    throw new Error("Unexpected mocked Bybit endpoint: " + endpoint);
-  }
-  return {
-    retCode: 0,
-    retMsg: "OK",
-    result: { category: "linear", list, nextPageCursor: "" },
-    time: Date.now()
-  };
-}
 
 const server = createServer(async (request, response) => {
   try {
@@ -217,7 +166,6 @@ try {
               String(Math.max(...rows.map(value => Number(value[2])))),
               String(Math.min(...rows.map(value => Number(value[3])))), rows[3][4]];
             if (type === "LAST_PRICE") {
-              row.push(rows.reduce((sum, value) => sum + Math.round(Number(value[5]) * 1000), 0) / 1000 .toFixed?.(3));
               row[5] = (rows.reduce((sum, value) => sum + Math.round(Number(value[5]) * 1000), 0) / 1000).toFixed(3);
               row.push((rows.reduce((sum, value) => sum + Math.round(Number(value[6]) * 1000), 0) / 1000).toFixed(3));
             }
