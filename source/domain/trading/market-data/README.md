@@ -75,8 +75,9 @@ loader's existing UTC serialization.
 per-venue job plans for multiple watchlist symbols. It validates data-family
 capabilities and provider-native intervals, preserves one exact UTC
 `[start,end)` range on every job, emits separate candle panels per interval,
-and records provider retention limits without silently trimming the requested
-range. Multi-exchange selection returns separate venue plans; it never merges
+and records provider retention limits relative to one shared planning-time
+`asOfMs` without silently trimming the requested range. Job identity includes
+the exact requested range. Multi-exchange selection returns separate venue plans; it never merges
 or substitutes datasets.
 
 The planner marks every symbol as requiring current instrument verification.
@@ -96,7 +97,8 @@ and UI integration are not implemented.
 
 `source/modules/historical-data-bundle/download-orchestrator.mjs` executes one
 venue-isolated plan through an injected job adapter. It provides bounded
-concurrency, stable result ordering, per-job success/failure/cancellation,
+concurrency (one active job by default, configurable up to 16), stable result
+ordering, per-job success/failure/cancellation,
 required-versus-optional failure summaries and progress snapshots. It passes
 an `AbortSignal` to active adapters and does not launch queued jobs after
 cancellation. Transport, retries, pagination and normalization remain adapter
