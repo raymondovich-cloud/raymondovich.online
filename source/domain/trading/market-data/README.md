@@ -31,3 +31,14 @@ The legacy loader now delegates SHA-256 hashing and Last/Mark/Index/Premium 15m 
 - Funding/event families are never compared to a candle grid. Internal integrity alone is insufficient: a required event dataset passes only with explicit historical schedule and full-range coverage evidence, plus a non-empty event stream. Optional event families do not set `event_coverage_verified` to false; that field is `null` when no event family is required. The helper validates the supplied evidence object but does not authenticate its source; the caller must verify that evidence. No expected Funding cadence is inferred from current metadata.
 - `panel.test.mjs`: full/partial panels, missing required datasets, unequal range, gaps, duplicates, invalid exchange identity, cross-symbol grid mismatch, optional failure isolation and Funding coverage evidence.
 - The legacy Bybit BTCUSDT Bundle now runs the panel audit separately for 15m and 1h. Last/Mark are required candle families; Index, Premium Index, OI and Long/Short remain optional candle families and are reported separately. Funding is excluded from candle-grid auditing. The legacy Bundle writes an explicit `funding_coverage` summary and `quality_warnings` entry into the bundle manifest; it reports `NOT VERIFIED` unless separate historical coverage evidence exists. A valid event stream is not proof of complete historical Funding coverage. This does not implement multi-symbol or multi-exchange orchestration.
+
+
+## Browser integration verification
+
+`tests/browser/historical-data-bundle.smoke.mjs` opens the actual legacy Bundle page
+in headless Chrome with deterministic mocked Bybit V5 responses. It exercises the
+module, 13-dataset workflow, panel audit, Funding warning, browser ZIP download,
+and SHA-256 checks over exact ZIP entry bytes. The smoke is wired to the
+`browser-smoke` job in `.github/workflows/ci.yml`.
+
+This is a deterministic integration test, not a live Bybit capability check.
