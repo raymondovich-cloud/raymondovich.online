@@ -130,3 +130,21 @@ test("orchestrator rejects mixed exchange plans, duplicate IDs and invalid concu
     concurrency: 0, executeJob: async () => null
   }), /concurrency/);
 });
+
+
+test("default orchestrator concurrency is one active job", async () => {
+  const input = plan(Array.from({ length: 4 }, (_, index) => ({ job_id: "default-" + index })));
+  let active = 0;
+  let maxActive = 0;
+  const result = await executeDownloadPlan(input, {
+    executeJob: async job => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await delay(5);
+      active -= 1;
+      return job.job_id;
+    }
+  });
+  assert.equal(result.complete, true);
+  assert.equal(maxActive, 1);
+});
