@@ -114,3 +114,24 @@ export function auditTimestampGrid(timestamps, { startMs, endMs, stepMs, sampleL
     complete: missing === 0 && duplicates.length === 0 && outOfRange.length === 0 && invalid.length === 0
   };
 }
+
+
+/** Validate a decimal string against inclusive decimal-string bounds. */
+export function isDecimalInRange(value, minimum, maximum) {
+  if (!isDecimalString(value)) return false;
+  if (minimum !== null && minimum !== undefined && decimalCompare(value, minimum) < 0) return false;
+  if (maximum !== null && maximum !== undefined && decimalCompare(value, maximum) > 0) return false;
+  return true;
+}
+
+/** Validate a collection of non-negative decimal strings without Number coercion. */
+export function areNonNegativeDecimals(values) {
+  return Array.isArray(values)
+    && values.length > 0
+    && values.every(value => isDecimalString(value) && decimalCompare(value, "0") >= 0);
+}
+
+/** Funding rates may be positive, zero, or negative; only decimal syntax is asserted. */
+export function isValidFundingRate(value) {
+  return isDecimalString(value);
+}
