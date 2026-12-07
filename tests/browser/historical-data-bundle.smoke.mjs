@@ -23,38 +23,6 @@ function hash(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function decimal(value, scale = 0) {
-  return (value / (10 ** scale)).toFixed(scale);
-}
-
-function candle15(index, dataType) {
-  const open = dataType === "PREMIUM_INDEX_PRICE" ? -100 + index : 10000 + index * 10;
-  const high = open + 2;
-  const low = open - 1;
-  const close = open + 1;
-  if (dataType !== "LAST_PRICE") {
-    return [String(startMs + index * 900000), String(open), String(high), String(low), String(close)];
-  }
-  return [
-    String(startMs + index * 900000), String(open), String(high), String(low), String(close),
-    decimal(1000 + index, 3), decimal(1000000 + index * 1000, 3)
-  ];
-}
-
-function candleForHour(hourIndex, dataType) {
-  const first = hourIndex * 4;
-  const rows = [0, 1, 2, 3].map(offset => candle15(first + offset, dataType));
-  const open = rows[0][1];
-  const high = String(Math.max(...rows.map(row => Number(row[2]))));
-  const low = String(Math.min(...rows.map(row => Number(row[3]))));
-  const close = rows[3][4];
-  const timestamp = String(startMs + hourIndex * 3600000);
-  if (dataType !== "LAST_PRICE") return [timestamp, open, high, low, close];
-  const baseVolume = rows.reduce((sum, row) => sum + Math.round(Number(row[5]) * 1000), 0);
-  const quoteVolume = rows.reduce((sum, row) => sum + Math.round(Number(row[6]) * 1000), 0);
-  return [timestamp, open, high, low, close, decimal(baseVolume, 3), decimal(quoteVolume, 3)];
-}
-
 
 const server = createServer(async (request, response) => {
   try {
