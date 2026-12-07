@@ -26,3 +26,8 @@ The modules have no DOM, network, or provider credentials. Binance adapters, mul
 - `consistency.test.mjs`: matching/mismatching grids, non-monotonic timestamps, missing/duplicate reference families, Funding exclusion, and zero-sized diagnostic sample boundary.
 
 The legacy loader now delegates SHA-256 hashing and Last/Mark/Index/Premium 15m timestamp comparisons to these shared contracts. Alignment diagnostics are stored in the bundle manifest; Funding remains outside fixed-grid comparisons.
+
+- `panel.mjs`: single-exchange, equal-range dataset panel audit. Checks required symbol/family combinations, common requested UTC bounds, candle grid completeness, duplicates, invalid/out-of-range timestamps, manifest counters and cross-symbol timestamp alignment. Optional failures are reported separately.
+- Funding/event families are never compared to a candle grid. Internal integrity alone is insufficient: a required event dataset passes only with explicit historical schedule and full-range coverage evidence, plus a non-empty event stream. No expected Funding cadence is inferred from current metadata.
+- `panel.test.mjs`: full/partial panels, missing required datasets, unequal range, gaps, duplicates, invalid exchange identity, cross-symbol grid mismatch, optional failure isolation and Funding coverage evidence.
+- The panel audit is a pure domain contract and is not yet wired into the legacy single-symbol UI or multi-exchange downloader.
