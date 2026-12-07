@@ -48,3 +48,32 @@ export function auditLegacyBundlePanels({
     });
   });
 }
+
+/**
+ * Summarize Funding event integrity separately from historical coverage.
+ * The legacy downloader currently has no independently verified schedule
+ * evidence, so a valid non-empty response must remain unverified.
+ */
+export function summarizeFundingCoverage(item) {
+  if (!item) {
+    return {
+      status: "missing",
+      event_count: 0,
+      integrity_valid: false,
+      historical_coverage_verified: false,
+      reason: "funding_dataset_missing"
+    };
+  }
+  const quality = item.manifest?.quality;
+  const eventCount = Array.isArray(item.rows) ? item.rows.length : null;
+  const historicalCoverageVerified = quality?.complete === true
+    && quality?.historical_coverage_verified === true
+    && eventCount > 0;
+  return {
+    status: historicalCoverageVerified ? "verified" : "unverified",
+    event_count: eventCount,
+    integrity_valid: quality?.integrity_valid === true,
+    historical_coverage_verified: historicalCoverageVerified,
+    reason: historicalCoverageVerified ? null : "funding_historical_coverage_unverified"
+  };
+}
