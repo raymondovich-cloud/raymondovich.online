@@ -241,3 +241,36 @@ test("optional Funding family does not report required-event coverage as failed"
   assert.equal(result.event_coverage_verified, null);
   assert.ok(result.optional_failures.some(item => item.reasons?.includes("event_historical_coverage_unverified")));
 });
+
+
+test("panel accepts equivalent canonical UTC ranges with or without zero milliseconds", () => {
+  const datasets = [
+    dataset({ dataType: "LAST_PRICE" }),
+    dataset({ dataType: "MARK_PRICE" }),
+    dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }),
+    dataset({ symbol: "ETHUSDT", dataType: "MARK_PRICE" })
+  ];
+  for (const item of datasets) {
+    item.manifest.requested_start = iso(startMs).replace(".000Z", "Z");
+    item.manifest.requested_end = iso(endMs).replace(".000Z", "Z");
+  }
+  const result = auditDatasetPanel({ ...baseOptions, datasets });
+  assert.equal(result.complete, true);
+  assert.equal(result.failures.length, 0);
+});
+
+test("panel rejects UTC range strings with timezone offsets", () => {
+  const changed = dataset({ dataType: "MARK_PRICE" });
+  changed.manifest.requested_start = iso(startMs).replace("Z", "+00:00");
+  const result = auditDatasetPanel({
+    ...baseOptions,
+    datasets: [
+      dataset({ dataType: "LAST_PRICE" }),
+      changed,
+      dataset({ symbol: "ETHUSDT", dataType: "LAST_PRICE" }),
+      dataset({ symbol: "ETHUSDT", dataType: "MARK_PRICE" })
+    ]
+  });
+  assert.equal(result.complete, false);
+  assert.ok(result.failures.some(item => item.reasons?.includes("requested_range_mismatch")));
+});
