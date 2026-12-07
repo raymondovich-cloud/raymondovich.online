@@ -8,6 +8,10 @@ import {
  decimalEqual as decimalEqualExact,
  isDecimalString as isDecimalStringExact
 } from "../../domain/trading/market-data/decimal.mjs?v=1.0.0";
+import {
+ normalizeBybitCandle,
+ auditTimestampGrid
+} from "../../domain/trading/market-data/quality.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
@@ -113,14 +117,14 @@ async function candles(type,frame,datasetStart,datasetEnd,onPage){
  const endpoint=type==="MARK_PRICE"?"mark-price-kline":type==="INDEX_PRICE"?"index-price-kline":type==="PREMIUM_INDEX_PRICE"?"premium-index-price-kline":"kline",map=new Map();let cursor=datasetEnd-1,previous=null,pages=0,dupes=0,out=0;
  while(cursor>=datasetStart){const list=await request(endpoint,{category:"linear",symbol:SYMBOL,interval:frame.api,start:String(datasetStart),end:String(cursor),limit:"1000"});pages++;onPage(pages);if(!list.length)break;let oldest=Infinity;
  for(const raw of list){const t=Number(raw?.[0]);if(Number.isSafeInteger(t))oldest=Math.min(oldest,t);if(!Number.isSafeInteger(t)||t<datasetStart||t>=datasetEnd){out++;continue;}if(map.has(t)){dupes++;continue;}
- const hasVolume=type==="LAST_PRICE",v=raw.slice(1,hasVolume?7:5);if(v.length!==(hasVolume?6:4))throw Error("Некорректная строка "+type);
- const [o,h,l,c]=v;const premiumIndex=type==="PREMIUM_INDEX_PRICE";const ok=v.every(isDecimalString)&&(premiumIndex||decimalCompare(o,"0")>0)&&decimalCompare(h,o)>=0&&decimalCompare(h,c)>=0&&decimalCompare(l,o)<=0&&decimalCompare(l,c)<=0&&decimalCompare(h,l)>=0&&(!hasVolume||(decimalCompare(v[4],"0")>=0&&decimalCompare(v[5],"0")>=0));
- map.set(t,{timestamp:utc(t),timestamp_ms:t,symbol:SYMBOL,interval:frame.name,price_type:type,open:raw[1],high:raw[2],low:raw[3],close:raw[4],...(hasVolume?{base_volume:raw[5],quote_volume:raw[6]}:{}),ohlc_valid:String(ok),quality_status:ok?"valid":"invalid",_valid:ok});
+ const normalized=normalizeBybitCandle(raw,{symbol:SYMBOL,interval:frame.name,dataType:type});
+ map.set(t,{...normalized,price_type:type,_valid:normalized.quality_status==="valid"});
  }
  if(!Number.isFinite(oldest)||oldest<=datasetStart)break;if(previous!==null&&oldest>=previous)throw Error("Пагинация "+endpoint+" не движется назад");previous=oldest;cursor=oldest-1;if(cursor>=datasetStart)await sleep(220);
  }
- const rows=[...map.values()].sort((a,b)=>a.timestamp_ms-b.timestamp_ms),present=new Set(rows.map(r=>r.timestamp_ms)),expected=(datasetEnd-datasetStart)/frame.ms;let missing=0;for(let t=datasetStart;t<datasetEnd;t+=frame.ms)if(!present.has(t))missing++;
- return {rows,expected,missing,duplicates:dupes,out_of_range:out,pages,invalid:rows.filter(r=>!r._valid).length};
+ const rows=[...map.values()].sort((a,b)=>a.timestamp_ms-b.timestamp_ms),expected=(datasetEnd-datasetStart)/frame.ms;
+ const grid=auditTimestampGrid(rows.map(row=>row.timestamp_ms),{startMs:datasetStart,endMs:datasetEnd,stepMs:frame.ms});
+ return {rows,expected,missing:grid.missing,grid_audit:grid,duplicates:dupes,out_of_range:out,pages,invalid:rows.filter(r=>!r._valid).length};
 }
 async function funding(datasetStart,datasetEnd,onPage){
  const map=new Map();let cursor=datasetEnd-1,previous=null,pages=0,duplicates=0,out=0,invalid=0;
