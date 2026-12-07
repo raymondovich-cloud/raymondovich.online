@@ -2,8 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import {
+  parseDecimal as parseDecimalExact,
+  decimalCompare as decimalCompareExact,
+  decimalSum as decimalSumExact,
+  decimalEqual as decimalEqualExact,
+  isDecimalString as isDecimalStringExact
+} from "../../domain/trading/market-data/decimal.mjs";
+import {
+  normalizeBybitCandle, auditTimestampGrid, areNonNegativeDecimals,
+  isDecimalInRange, isValidFundingRate
+} from "../../domain/trading/market-data/quality.mjs";
+import { createZip32, buildLegacyBundleFiles } from "../../domain/trading/market-data/export.mjs";
+import { aggregate15mTo1h } from "../../domain/trading/market-data/aggregation.mjs";
 
 const source = await readFile(new URL("./historical-data-bundle.js", import.meta.url), "utf8");
+const artifactSource = await readFile(new URL("./bundle-artifact.mjs", import.meta.url), "utf8");
 
 function loadFunction(startMarker, endMarker, name, request) {
   const start = source.indexOf(startMarker);
@@ -11,7 +25,7 @@ function loadFunction(startMarker, endMarker, name, request) {
   assert.notEqual(start, -1, "function start marker exists");
   assert.notEqual(end, -1, "function end marker exists");
   const code = source.slice(start, end) + `\nglobalThis.testFunction = ${name};`;
-  const context = { request, utc: (value) => new Date(value).toISOString(), sleep: async () => {}, SYMBOL: "BTCUSDT", isDecimalString: (value) => /^\d+(?:\.\d+)?$/.test(String(value)) };
+  const context = { request, utc: (value) => new Date(value).toISOString(), sleep: async () => {}, SYMBOL: "BTCUSDT", isDecimalString: isDecimalStringExact, normalizeBybitCandle, auditTimestampGrid, isValidFundingRate };
   vm.runInNewContext(code, context);
   return context.testFunction;
 }
@@ -38,19 +52,13 @@ test("funding uses the supplied dataset range for pagination and validation", as
   assert.equal(result.rows.length, 0);
 });
 
-test("zipBundle creates a valid ZIP archive with all supplied files", () => {
-  const start = source.indexOf("function zipBundle(");
-  const end = source.indexOf("\nasync function requestPayload(", start);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  const context = { TextEncoder, TextDecoder, Uint8Array, DataView, Date };
-  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testZipBundle = zipBundle;", context);
+test("shared ZIP32 builder creates a valid archive with all supplied files", () => {
   const files = [
-    { name: "one.csv", content: "a,b\n1,2" },
+    { name: "one.csv", content: "a,b\\n1,2" },
     { name: "one-manifest.json", content: '{"ok":true}' },
     { name: "bundle-manifest.json", content: '{"files":2}' }
   ];
-  const archive = context.testZipBundle(files);
+  const archive = createZip32(files, { timestamp: new Date("2026-12-07T12:34:56Z") });
   const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
   assert.equal(view.getUint32(0, true), 0x04034b50);
   let offset = 0;
@@ -76,56 +84,32 @@ test("zipBundle creates a valid ZIP archive with all supplied files", () => {
   assert.equal(decoded.length, files.length);
 });
 
-
-test("buildBundleFiles exports five CSVs, five manifests, two snapshots and the bundle manifest", () => {
-  const start = source.indexOf("function buildBundleFiles(");
-  const end = source.indexOf("\nasync function requestPayload(", start);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  const context = {};
-  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testBuildBundleFiles = buildBundleFiles;", context);
+test("shared legacy Bundle builder exports five CSVs, five manifests, two snapshots and the bundle manifest", () => {
   const requiredKeys = [["LAST_PRICE", "15m"], ["LAST_PRICE", "1h"], ["MARK_PRICE", "15m"], ["MARK_PRICE", "1h"], ["FUNDING_RATE", "funding"]];
   const datasets = Array.from({ length: 13 }, (_, index) => ({
     price_type: requiredKeys[index]?.[0] ?? "INDEX_PRICE",
     interval: requiredKeys[index]?.[1] ?? "15m",
     filename: `BTCUSDT_dataset_${index}.csv`,
-    csv: `timestamp\n${index}`,
+    csv: `timestamp\\n${index}`,
     manifest: { row_count: 1 }
   }));
   const snapshots = {
     instrumentMetadata: { content: '{"snapshot_type":"current_at_retrieval"}' },
     riskLimit: { content: '{"snapshot_type":"current_at_retrieval"}' }
   };
-  const files = context.testBuildBundleFiles(datasets, snapshots, '{"datasets":5}');
+  const files = buildLegacyBundleFiles(datasets, snapshots, '{"datasets":5}');
   assert.equal(files.length, 29);
-  assert.equal(context.testBuildBundleFiles(datasets.slice(0, 5), snapshots, "{}").length, 13);
+  assert.equal(buildLegacyBundleFiles(datasets.slice(0, 5), snapshots, "{}").length, 13);
   assert.equal(files[0].name, "BTCUSDT_dataset_0.csv");
   assert.equal(files[1].name, "BTCUSDT_dataset_0-manifest.json");
   assert.equal(files[26].name, "instrument-metadata.json");
   assert.equal(files[27].name, "risk-limit.json");
   assert.equal(files[28].name, "BTCUSDT_historical_bundle_manifest.json");
-  assert.throws(() => context.testBuildBundleFiles(datasets, {}, "{}"), /оба текущих снимка/);
-  assert.throws(() => context.testBuildBundleFiles(datasets.map(({ filename, ...item }) => item), "{}"), /имя CSV-файла/);
+  assert.throws(() => buildLegacyBundleFiles(datasets, {}, "{}"), /оба текущих снимка/);
+  assert.throws(() => buildLegacyBundleFiles(datasets.map(({ filename, ...item }) => item), snapshots, "{}"), /имя CSV-файла/);
 });
 
-
-test("real Bybit Last Price hour is not rejected because of binary floating-point volume summation", () => {
-  // Regression vector extracted from the user-provided BTCUSDT bundle (2026-11-29 13:00 UTC).
-  const start = source.indexOf("function parseDecimal(");
-  const end = source.indexOf("\nfunction showResult(", start);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  const context = {
-    Map,
-    SYMBOL: "BTCUSDT",
-    utc: (value) => new Date(value).toISOString()
-  };
-  vm.runInNewContext(
-    source.slice(start, end) +
-      "\nglobalThis.testAggregate15m = aggregate15m;\nglobalThis.testDecimalEqual = decimalEqual;",
-    context
-  );
-
+test("legacy real Bybit Last Price hour regression vector remains exact", () => {
   const startTime = Date.parse("2026-11-29T13:00:00Z");
   const candles = [
     ["58930.6", "59029.4", "58824", "58866", "430.022", "25348350.8449"],
@@ -138,18 +122,25 @@ test("real Bybit Last Price hour is not rejected because of binary floating-poin
     open: values[0], high: values[1], low: values[2], close: values[3],
     base_volume: values[4], quote_volume: values[5], _valid: true
   }));
-  const aggregated = context.testAggregate15m({ rows }, "LAST_PRICE")[0];
-
+  const aggregated = aggregate15mTo1h(rows, "LAST_PRICE", "BTCUSDT")[0];
   assert.equal(aggregated.aggregation_valid, "true");
   assert.equal(aggregated.base_volume, "10203.567");
   assert.equal(aggregated.quote_volume, "608236520.5593");
-  assert.equal(context.testDecimalEqual(aggregated.quote_volume, "608236520.5593"), true);
+  assert.equal(decimalEqualExact(aggregated.quote_volume, "608236520.5593"), true);
 
-  // The former Number-based summation produced 608236520.5593001 and failed the 1e-8 threshold.
   const formerFloatSum = rows.reduce((sum, row) => sum + Number(row.quote_volume), 0);
   assert.ok(Math.abs(formerFloatSum - Number("608236520.5593")) > 1e-8);
 });
 
+test("legacy loader delegates artifact assembly and hashing to shared domain contracts", () => {
+  assert.match(source, /sha256Hex/);
+  assert.match(source, /buildLegacyBundleArtifact/);
+  assert.match(artifactSource, /compareTimestampGrids/);
+  assert.match(artifactSource, /timestamp_alignment_audit/);
+  assert.match(artifactSource, /sha256Hex/);
+  assert.doesNotMatch(source, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.doesNotMatch(source, /csv\.split\("\\r\\n"\)/);
+});
 
 test("Bundle has ZIP-only combined export and no share-link workflow", async () => {
   const html = await readFile(new URL("../../../tools/historical-data-bundle/index.html", import.meta.url), "utf8");
@@ -240,7 +231,7 @@ test("Open Interest and Long/Short Ratio paginate independently and audit the ex
   const calls = [];
   const pages = [
     { result: { list: [
-      { timestamp: "900000", openInterest: "10.0", singleOpenInterest: "5.0" },
+      { timestamp: "900000", openInterest: "-10.0", singleOpenInterest: "5.0" },
       { timestamp: "1800000", openInterest: "11.0", singleOpenInterest: "5.5" }
     ], nextPageCursor: "page-2" } },
     { result: { list: [
@@ -254,8 +245,10 @@ test("Open Interest and Long/Short Ratio paginate independently and audit the ex
     requestPayload: async (endpoint, params) => { calls.push({ endpoint, params }); return pages.shift(); },
     sleep: async () => {},
     utc: value => new Date(value).toISOString(),
-    isDecimalString: value => /^\d+(?:\.\d+)?$/.test(String(value)),
-    decimalCompare: (a, b) => Number(a) < Number(b) ? -1 : Number(a) > Number(b) ? 1 : 0
+    isDecimalString: isDecimalStringExact,
+    decimalCompare: decimalCompareExact,
+    areNonNegativeDecimals,
+    isDecimalInRange
   };
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testAuxiliarySeries = auxiliarySeries;", context);
   const result = await context.testAuxiliarySeries("OPEN_INTEREST", { name: "15m", ms: 900000 }, 900000, 4500000, () => {});
@@ -267,7 +260,8 @@ test("Open Interest and Long/Short Ratio paginate independently and audit the ex
   assert.equal(result.expected, 4);
   assert.equal(result.missing, 0);
   assert.equal(result.rows.length, 4);
-  assert.equal(result.invalid, 0);
+  assert.equal(result.invalid, 1);
+  assert.equal(result.rows[0].quality_status, "invalid");
 });
 
 
@@ -286,7 +280,7 @@ test("Long/Short Account Ratio uses its own period contract and cursor paginatio
   const end = source.indexOf("\nfunction aggregate15m(", start);
   const calls = [];
   const pages = [
-    { result: { list: [{ timestamp: "3600000", buyRatio: "0.51", sellRatio: "0.49" }], nextPageCursor: "ratio-next" } },
+    { result: { list: [{ timestamp: "3600000", buyRatio: "1.01", sellRatio: "-0.01" }], nextPageCursor: "ratio-next" } },
     { result: { list: [{ timestamp: "7200000", buyRatio: "0.48", sellRatio: "0.52" }], nextPageCursor: "" } }
   ];
   const context = {
@@ -295,8 +289,10 @@ test("Long/Short Account Ratio uses its own period contract and cursor paginatio
     requestPayload: async (endpoint, params) => { calls.push({ endpoint, params }); return pages.shift(); },
     sleep: async () => {},
     utc: value => new Date(value).toISOString(),
-    isDecimalString: value => /^\d+(?:\.\d+)?$/.test(String(value)),
-    decimalCompare: (a, b) => Number(a) < Number(b) ? -1 : Number(a) > Number(b) ? 1 : 0
+    isDecimalString: isDecimalStringExact,
+    decimalCompare: decimalCompareExact,
+    areNonNegativeDecimals,
+    isDecimalInRange
   };
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testAuxiliarySeries = auxiliarySeries;", context);
   const result = await context.testAuxiliarySeries("LONG_SHORT_RATIO", { name: "1h", ms: 3600000 }, 3600000, 10800000, () => {});
@@ -307,7 +303,8 @@ test("Long/Short Account Ratio uses its own period contract and cursor paginatio
   assert.equal(calls[1].params.cursor, "ratio-next");
   assert.equal(result.expected, 2);
   assert.equal(result.missing, 0);
-  assert.equal(result.invalid, 0);
+  assert.equal(result.invalid, 1);
+  assert.equal(result.rows[0].quality_status, "invalid");
 });
 
 
@@ -324,7 +321,12 @@ test("Premium Index Price accepts negative OHLC values while preserving OHLC ord
     decimalCompare: (a, b) => {
       const left = Number(a), right = Number(b);
       return left < right ? -1 : left > right ? 1 : 0;
-    }
+    },
+    normalizeBybitCandle,
+    auditTimestampGrid,
+    areNonNegativeDecimals,
+    isDecimalInRange,
+    isValidFundingRate
   };
   vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testCandles = candles;", context);
   const result = await context.testCandles("PREMIUM_INDEX_PRICE", { name: "15m", api: "15", ms: 900000 }, 900000, 1800000, () => {});
@@ -349,4 +351,39 @@ test("funding rejects malformed rate values in its quality counters", async () =
   assert.equal(result.invalid, 1);
   assert.equal(result.rows[0].rate_valid, "false");
   assert.equal(result.rows[1].rate_valid, "true");
+});
+
+
+test("legacy Bundle delegates candle panel audits and artifact creation to tested modules", () => {
+  assert.match(source, /buildLegacyBundleArtifact/);
+  assert.match(source, /const artifact=await buildLegacyBundleArtifact/);
+  assert.match(artifactSource, /auditLegacyBundlePanels/);
+  assert.match(artifactSource, /requiredDataTypes:\s*\["LAST_PRICE",\s*"MARK_PRICE"\]/);
+  assert.match(artifactSource, /dataset_panel_audits:\s*panelAudits/);
+  assert.match(artifactSource, /funding_coverage:\s*fundingCoverage/);
+  assert.match(artifactSource, /quality_warnings:\s*qualityWarnings/);
+  assert.match(artifactSource, /buildLegacyBundleFiles\(items,\s*snapshots/);
+  assert.match(artifactSource, /createZip32\(bundleFiles/);
+  assert.doesNotMatch(source, /eventDataTypes:\["FUNDING_RATE"\]/);
+});
+
+test("legacy Bundle delegates decimal, candle quality and manifest contracts to the shared domain", () => {
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/decimal\.mjs/);
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/quality\.mjs/);
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/manifest\.mjs/);
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/export\.mjs/);
+  assert.match(source, /from "\.\.\/\.\.\/domain\/trading\/market-data\/aggregation\.mjs/);
+  assert.match(source, /aggregate15mTo1h\(data\.rows,type,SYMBOL\)/);
+  assert.match(source, /const csv=serializeCsv;/);
+  assert.match(artifactSource, /buildLegacyBundleFiles\(items,\s*snapshots/);
+  assert.match(artifactSource, /createZip32\(bundleFiles/);
+  assert.doesNotMatch(source, /function zipBundle\(files\)/);
+  assert.match(source, /function parseDecimal\(value\)\{return parseDecimalExact\(value\);\}/);
+  assert.match(source, /normalizeBybitCandle\(raw/);
+  assert.match(source, /auditTimestampGrid\(rows\.map/);
+  assert.match(source, /areNonNegativeDecimals\(\[item\.openInterest,item\.singleOpenInterest\]\)/);
+  assert.match(source, /isDecimalInRange\(item\.buyRatio,"0","1"\)/);
+  assert.match(source, /isValidFundingRate\(item\.fundingRate\)/);
+  assert.match(source, /applyManifestContract\(manifest/);
+  assert.match(artifactSource, /buildBundleManifest\(/);
 });

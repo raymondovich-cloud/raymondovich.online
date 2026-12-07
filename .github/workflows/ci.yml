@@ -1,8 +1,9 @@
+# Bundle v2 domain contracts, equal-range panel audit, legacy Bundle integration, CSV/ZIP32 export and aggregation regression suites run in frontend-checks.
 name: Python unit tests and frontend checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/historical-bundle-multiexchange-spec]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -34,7 +35,31 @@ jobs:
           node --input-type=module --check < source/modules/mark-price-downloader/index.js
           node --input-type=module --check < source/modules/market-data-downloader/market-data-downloader.js
           node --input-type=module --check < source/app/router.js
+          node --input-type=module --check < source/domain/trading/market-data/catalog.js
+          node --input-type=module --check < source/domain/trading/market-data/decimal.mjs
+          node --input-type=module --check < source/domain/trading/market-data/quality.mjs
+          node --input-type=module --check < source/domain/trading/market-data/manifest.mjs
+          node --input-type=module --check < source/domain/trading/market-data/export.mjs
+          node --input-type=module --check < source/domain/trading/market-data/aggregation.mjs
+          node --input-type=module --check < source/domain/trading/market-data/sha256.mjs
+          node --input-type=module --check < source/domain/trading/market-data/consistency.mjs
+          node --input-type=module --check < source/domain/trading/market-data/panel.mjs
+          node --input-type=module --check < source/modules/historical-data-bundle/panel-adapter.mjs
+          node --input-type=module --check < source/modules/historical-data-bundle/bundle-artifact.mjs
+          node --input-type=module --check < source/modules/historical-data-bundle/download-planner.mjs
+          node --input-type=module --check < source/modules/historical-data-bundle/download-orchestrator.mjs
           node --input-type=module --check < source/modules/historical-data-bundle/historical-data-bundle.js
+          node --test source/domain/trading/market-data/catalog.test.mjs
+          node --test source/domain/trading/market-data/core.test.mjs
+          node --test source/domain/trading/market-data/export.test.mjs
+          node --test source/domain/trading/market-data/aggregation.test.mjs
+          node --test source/domain/trading/market-data/sha256.test.mjs
+          node --test source/domain/trading/market-data/consistency.test.mjs
+          node --test source/domain/trading/market-data/panel.test.mjs
+          node --test source/modules/historical-data-bundle/panel-adapter.test.mjs
+          node --test source/modules/historical-data-bundle/bundle-artifact.test.mjs
+          node --test source/modules/historical-data-bundle/download-planner.test.mjs
+          node --test source/modules/historical-data-bundle/download-orchestrator.test.mjs
           node --test source/modules/historical-data-bundle/historical-data-bundle.test.mjs
           node --test tests/frontend/project-navigation.test.mjs
       - name: Check frontend does not contain privileged credentials or admin identity
@@ -43,6 +68,20 @@ jobs:
             echo "Privileged credential or server-only admin identity found in browser source."
             exit 1
           fi
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Historical Bundle in headless Chrome with mocked Bybit responses
+        run: |
+          google-chrome --version
+          node tests/browser/historical-data-bundle.smoke.mjs
   unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
