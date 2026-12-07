@@ -18,3 +18,5 @@ The modules have no DOM, network, or provider credentials. Binance adapters, mul
 
 - `export.mjs`: shared CSV serialization and legacy ZIP32 archive assembly. CSV retains the existing CRLF/quoting contract. ZIP entry names are validated; duplicate, unsafe, invalid, and ZIP32-overflow inputs fail explicitly. ZIP64 and compression are not supported.
 - `export.test.mjs`: regression coverage for CSV byte layout, UTF-8 ZIP entries, ZIP32 directory records, unsafe paths, duplicates, and the legacy Bundle file list.
+- `aggregation.mjs`: exact 15m → 1h OHLCV aggregation using shared Decimal primitives. Incomplete, duplicate, or invalid groups are retained with `aggregation_valid=false`; missing rows are never synthesized.
+- `aggregation.test.mjs`: exact OHLCV regression vector plus missing/duplicate/invalid group and input-boundary tests.
