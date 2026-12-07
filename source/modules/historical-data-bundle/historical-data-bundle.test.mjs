@@ -13,6 +13,7 @@ import {
   normalizeBybitCandle, auditTimestampGrid, areNonNegativeDecimals,
   isDecimalInRange, isValidFundingRate
 } from "../../domain/trading/market-data/quality.mjs";
+import { createZip32, buildLegacyBundleFiles } from "../../domain/trading/market-data/export.mjs";
 
 const source = await readFile(new URL("./historical-data-bundle.js", import.meta.url), "utf8");
 
@@ -49,19 +50,13 @@ test("funding uses the supplied dataset range for pagination and validation", as
   assert.equal(result.rows.length, 0);
 });
 
-test("zipBundle creates a valid ZIP archive with all supplied files", () => {
-  const start = source.indexOf("function zipBundle(");
-  const end = source.indexOf("\nasync function requestPayload(", start);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  const context = { TextEncoder, TextDecoder, Uint8Array, DataView, Date };
-  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testZipBundle = zipBundle;", context);
+test("shared ZIP32 builder creates a valid archive with all supplied files", () => {
   const files = [
-    { name: "one.csv", content: "a,b\n1,2" },
+    { name: "one.csv", content: "a,b\\n1,2" },
     { name: "one-manifest.json", content: '{"ok":true}' },
     { name: "bundle-manifest.json", content: '{"files":2}' }
   ];
-  const archive = context.testZipBundle(files);
+  const archive = createZip32(files, { timestamp: new Date("2026-12-07T12:34:56Z") });
   const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
   assert.equal(view.getUint32(0, true), 0x04034b50);
   let offset = 0;
@@ -87,38 +82,30 @@ test("zipBundle creates a valid ZIP archive with all supplied files", () => {
   assert.equal(decoded.length, files.length);
 });
 
-
-test("buildBundleFiles exports five CSVs, five manifests, two snapshots and the bundle manifest", () => {
-  const start = source.indexOf("function buildBundleFiles(");
-  const end = source.indexOf("\nasync function requestPayload(", start);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  const context = {};
-  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.testBuildBundleFiles = buildBundleFiles;", context);
+test("shared legacy Bundle builder exports five CSVs, five manifests, two snapshots and the bundle manifest", () => {
   const requiredKeys = [["LAST_PRICE", "15m"], ["LAST_PRICE", "1h"], ["MARK_PRICE", "15m"], ["MARK_PRICE", "1h"], ["FUNDING_RATE", "funding"]];
   const datasets = Array.from({ length: 13 }, (_, index) => ({
     price_type: requiredKeys[index]?.[0] ?? "INDEX_PRICE",
     interval: requiredKeys[index]?.[1] ?? "15m",
     filename: `BTCUSDT_dataset_${index}.csv`,
-    csv: `timestamp\n${index}`,
+    csv: `timestamp\\n${index}`,
     manifest: { row_count: 1 }
   }));
   const snapshots = {
     instrumentMetadata: { content: '{"snapshot_type":"current_at_retrieval"}' },
     riskLimit: { content: '{"snapshot_type":"current_at_retrieval"}' }
   };
-  const files = context.testBuildBundleFiles(datasets, snapshots, '{"datasets":5}');
+  const files = buildLegacyBundleFiles(datasets, snapshots, '{"datasets":5}');
   assert.equal(files.length, 29);
-  assert.equal(context.testBuildBundleFiles(datasets.slice(0, 5), snapshots, "{}").length, 13);
+  assert.equal(buildLegacyBundleFiles(datasets.slice(0, 5), snapshots, "{}").length, 13);
   assert.equal(files[0].name, "BTCUSDT_dataset_0.csv");
   assert.equal(files[1].name, "BTCUSDT_dataset_0-manifest.json");
   assert.equal(files[26].name, "instrument-metadata.json");
   assert.equal(files[27].name, "risk-limit.json");
   assert.equal(files[28].name, "BTCUSDT_historical_bundle_manifest.json");
-  assert.throws(() => context.testBuildBundleFiles(datasets, {}, "{}"), /оба текущих снимка/);
-  assert.throws(() => context.testBuildBundleFiles(datasets.map(({ filename, ...item }) => item), "{}"), /имя CSV-файла/);
+  assert.throws(() => buildLegacyBundleFiles(datasets, {}, "{}"), /оба текущих снимка/);
+  assert.throws(() => buildLegacyBundleFiles(datasets.map(({ filename, ...item }) => item), snapshots, "{}"), /имя CSV-файла/);
 });
-
 
 test("real Bybit Last Price hour is not rejected because of binary floating-point volume summation", () => {
   // Regression vector extracted from the user-provided BTCUSDT bundle (2026-11-29 13:00 UTC).
