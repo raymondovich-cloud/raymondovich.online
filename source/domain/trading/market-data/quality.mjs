@@ -70,6 +70,8 @@ export function auditTimestampGrid(timestamps, { startMs, endMs, stepMs, sampleL
   const outOfRange = [];
   const invalid = [];
   const valid = [];
+  let monotonic = true;
+  let previousInput = null;
   for (const timestamp of timestamps) {
     if (!Number.isSafeInteger(timestamp)) {
       invalid.push(timestamp);
@@ -79,6 +81,8 @@ export function auditTimestampGrid(timestamps, { startMs, endMs, stepMs, sampleL
       outOfRange.push(timestamp);
       continue;
     }
+    if (previousInput !== null && timestamp <= previousInput) monotonic = false;
+    previousInput = timestamp;
     if (seen.has(timestamp)) {
       duplicates.push(timestamp);
       continue;
@@ -106,7 +110,7 @@ export function auditTimestampGrid(timestamps, { startMs, endMs, stepMs, sampleL
     out_of_range: outOfRange.length,
     out_of_range_samples: outOfRange.slice(0, sampleLimit),
     invalid_timestamps: invalid.length,
-    monotonic: valid.every((value, index) => index === 0 || value > valid[index - 1]),
+    monotonic,
     complete: missing === 0 && duplicates.length === 0 && outOfRange.length === 0 && invalid.length === 0
   };
 }
