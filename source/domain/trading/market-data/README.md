@@ -67,3 +67,26 @@ Canonical ISO timestamps with or without the optional zero-millisecond suffix
 (e.g. `...T00:00:00Z` and `...T00:00:00.000Z`) are equivalent; timezone
 offset strings are rejected. This matches the manifest builder and legacy
 loader's existing UTC serialization.
+
+
+## Multi-symbol download planning (pre-orchestration)
+
+`source/modules/historical-data-bundle/download-planner.mjs` builds deterministic
+per-venue job plans for multiple watchlist symbols. It validates data-family
+capabilities and provider-native intervals, preserves one exact UTC
+`[start,end)` range on every job, emits separate candle panels per interval,
+and records provider retention limits without silently trimming the requested
+range. Multi-exchange selection returns separate venue plans; it never merges
+or substitutes datasets.
+
+The planner marks every symbol as requiring current instrument verification.
+The local watchlist is only an allowlist, not proof that the contract currently
+exists or that every endpoint supports it.
+
+`download-planner.test.mjs` covers multi-symbol expansion, venue isolation,
+Bybit native auxiliary intervals, Binance 30-day retention warnings, invalid
+intervals, range alignment and invalid selection combinations.
+
+This is a pure planning contract only. The current browser loader remains
+Bybit BTCUSDT-only; adapters, bounded queue/cancellation, progress aggregation,
+and UI integration are not implemented.
