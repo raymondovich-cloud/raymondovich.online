@@ -1,4 +1,4 @@
-# Bundle v2 domain-contract and CSV/ZIP32 export and exact 15m-to-1h aggregation regression suites run in frontend-checks.
+# Bundle v2 domain contracts, equal-range panel audit, CSV/ZIP32 export and aggregation regression suites run in frontend-checks.
 name: Python unit tests and frontend checks
 
 on:
@@ -43,6 +43,7 @@ jobs:
           node --input-type=module --check < source/domain/trading/market-data/aggregation.mjs
           node --input-type=module --check < source/domain/trading/market-data/sha256.mjs
           node --input-type=module --check < source/domain/trading/market-data/consistency.mjs
+          node --input-type=module --check < source/domain/trading/market-data/panel.mjs
           node --input-type=module --check < source/modules/historical-data-bundle/historical-data-bundle.js
           node --test source/domain/trading/market-data/catalog.test.mjs
           node --test source/domain/trading/market-data/core.test.mjs
@@ -50,6 +51,7 @@ jobs:
           node --test source/domain/trading/market-data/aggregation.test.mjs
           node --test source/domain/trading/market-data/sha256.test.mjs
           node --test source/domain/trading/market-data/consistency.test.mjs
+          node --test source/domain/trading/market-data/panel.test.mjs
           node --test source/modules/historical-data-bundle/historical-data-bundle.test.mjs
           node --test tests/frontend/project-navigation.test.mjs
       - name: Check frontend does not contain privileged credentials or admin identity
