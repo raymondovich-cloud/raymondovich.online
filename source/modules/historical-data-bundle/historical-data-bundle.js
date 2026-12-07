@@ -18,6 +18,8 @@ import {
 import { buildDatasetManifest, buildBundleManifest } from "../../domain/trading/market-data/manifest.mjs?v=1.0.0";
 import { serializeCsv, createZip32, buildLegacyBundleFiles } from "../../domain/trading/market-data/export.mjs?v=1.0.0";
 import { aggregate15mTo1h } from "../../domain/trading/market-data/aggregation.mjs?v=1.0.0";
+import { sha256Hex } from "../../domain/trading/market-data/sha256.mjs?v=1.0.0";
+import { compareTimestampGrids } from "../../domain/trading/market-data/consistency.mjs?v=1.0.0";
 const BASE=MARKET_DATA_CATALOG.exchanges.BYBIT.baseUrl+"/v5/market/";
 const SYMBOL=MARKET_DATA_CATALOG.defaultSymbol, DAY=86400000;
 const FRAMES=["15m","1h"].map(name=>{
@@ -54,7 +56,7 @@ function applyManifestContract(manifest,dataType,interval){
 }
 
 const csv=serializeCsv;
-async function hash(value){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+const hash=value=>sha256Hex(value);
 function save(name,value,type="text/csv;charset=utf-8"){const u=URL.createObjectURL(new Blob(["\uFEFF",value],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 function saveBinary(name,value,type="application/zip"){const u=URL.createObjectURL(new Blob([value],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 async function requestPayload(endpoint,params){
@@ -178,13 +180,27 @@ $("start").addEventListener("click",async()=>{const button=$("start");let range;
   showResult(item);n++;$("progress").value=n/13*100;
  }catch(error){optionalFailures.push({source:cfg.type,interval:frame.name,error:error.message});n++;$("progress").value=n/13*100;}}}
 
- const last=items.filter(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m")[0],mark=items.filter(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m")[0];
- const timestamps=item=>item.csv.split("\r\n").slice(1).filter(Boolean).map(x=>x.split(",")[1]);const lts=timestamps(last),mts=timestamps(mark);const alignment=lts.length===mts.length&&lts.every((t,i)=>t===mts[i]);const timestampAlignment={last_mark:alignment};for(const type of ["INDEX_PRICE","PREMIUM_INDEX_PRICE"]){const candidate=items.find(x=>x.price_type===type&&x.interval==="15m");const ts=candidate?timestamps(candidate):[];timestampAlignment["last_"+type.toLowerCase()]=candidate?lts.length===ts.length&&lts.every((t,i)=>t===ts[i]):null;}
+ const last=items.find(x=>x.price_type==="LAST_PRICE"&&x.interval==="15m"),mark=items.find(x=>x.price_type==="MARK_PRICE"&&x.interval==="15m");
+ const timestamps=item=>item.rows.map(row=>row.timestamp_ms);
+ const lastMarkAudit=compareTimestampGrids(timestamps(last),timestamps(mark));
+ const alignment=lastMarkAudit.aligned;
+ const timestampAlignment={last_mark:alignment};
+ const timestampAlignmentAudit={last_mark:lastMarkAudit};
+ for(const type of ["INDEX_PRICE","PREMIUM_INDEX_PRICE"]){
+  const candidate=items.find(x=>x.price_type===type&&x.interval==="15m");
+  if(candidate){
+   const audit=compareTimestampGrids(timestamps(last),timestamps(candidate));
+   timestampAlignment["last_"+type.toLowerCase()]=audit.aligned;
+   timestampAlignmentAudit["last_"+type.toLowerCase()]=audit;
+  }else{
+   timestampAlignment["last_"+type.toLowerCase()]=null;
+  }
+ }
  const snapshots=await loadCurrentSnapshots(message=>$("status").textContent=message);
  const payloadFiles=[];
  for(const item of items)payloadFiles.push({name:item.filename,content:item.csv},{name:item.filename.replace(".csv","-manifest.json"),content:JSON.stringify(item.manifest,null,2)});
  payloadFiles.push({name:"instrument-metadata.json",content:snapshots.instrumentMetadata.content},{name:"risk-limit.json",content:snapshots.riskLimit.content});
- const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,timestamp_alignment:timestampAlignment,optional_failures:optionalFailures,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
+ const bundleManifest={schema_version:3,symbol:SYMBOL,range:{start:utc(start),end:utc(end),semantics:"[start,end)",end_date_selection:"inclusive UTC calendar date; stored end is exclusive"},retrieved_at:new Date().toISOString(),last_mark_timestamp_alignment:alignment,timestamp_alignment:timestampAlignment,timestamp_alignment_audit:timestampAlignmentAudit,optional_failures:optionalFailures,datasets:items.map(x=>({price_type:x.price_type,interval:x.interval,manifest:x.manifest})),snapshots:{
   instrument_metadata:{filename:"instrument-metadata.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.instrumentMetadata.retrieved_at,endpoint:snapshots.instrumentMetadata.endpoint,sha256:snapshots.instrumentMetadata.sha256,historical_values_for_requested_range:false},
   risk_limit:{filename:"risk-limit.json",snapshot_type:"current_at_retrieval",retrieved_at:snapshots.riskLimit.retrieved_at,endpoint:snapshots.riskLimit.endpoint,sha256:snapshots.riskLimit.sha256,historical_values_for_requested_range:false}
  },files:await Promise.all(payloadFiles.map(async file=>({filename:file.name,sha256:await hash(file.content)})))};
